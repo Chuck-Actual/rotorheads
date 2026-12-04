@@ -81,7 +81,7 @@ A FARP built during a session is spawned at once only on the next restart, when 
 
 ### CTLD
 
-`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `CTD_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_HMMWV_TOW` so the crate still appears. Built vehicles are moved behind the helicopter by `ctld.placeBehind`. A NASAMS piece is not moved that way. `placeBehind` respawns the group, and respawning a group that is still alive appends another copy of its units.
+`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `CTD_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_HMMWV_TOW` so the crate still appears. A built vehicle stays where the crate was. It is not moved behind the helicopter.
 
 `config.testVehicleCrates` is `1` while ground units are being tested. The real count stays on each vehicle. Set the override to `nil` to use those counts again. Logistics Centers and ships have unlimited crates. General supply is loaded only there. Its template is `CTD_TPL_BLUE_SUPPLY`, separate from the FARP kit. Build does not accept general supply, and it does not mark a FARP. Only the FARP Crate kit marks a FARP. After general supply is dropped at a FARP, park within 150 m of that FARP tent and use F10 > CTLD > **Return crates to tent** (also under Manage Crates). The check uses the tent, not the pad. Each general-supply crate adds 5 to that FARP. Those crates can then be drawn back out at the tent as ground-unit crates.
 
@@ -116,6 +116,8 @@ CTLD Pack crates decommissions a player MASH within 100 m. `logistics.packMash` 
 Each player MASH keeps a blue map mark that says `MASH`, sitting just east of the tent. The mark is drawn again on start and about every 30 seconds, so a MASH already in the save gets one too. The save key stays unique. The name pilots see is the 10 km MGRS square, such as `MASH YE72`: the 100 km letters plus the first easting digit and the first northing digit. CSAR > MASH > Check MASH status, and `-mash`, list every MASH that way, closest to the player first, as `MASH YE72 - 1.2 km - 4/30 pilots`.
 
 CSAR uses `CTD_TPL_DOWNED_PILOT` and the MOOSE CSAR module. Drop-off is that tent, on the ground, within 150 m. A MASH holds 30 pilots. A full one stops taking rescues until a transport task frees slots.
+
+F10 > Other > Settings is MOOSE's own settings menu. CTLD and CSAR are separate radio menus on the aircraft group. A new aircraft after a crash keeps the group name and gets a new group id. The old radio items stay registered until removed, and a few respawns fill the menu so only Settings is left. `ctld.releaseStaleMenus` and `csar.removeMenu` drop the CTLD and CSAR menus when the group id changes, then the next refresh adds them for the aircraft the player is in.
 
 A crash, ejection, stranded crew, or disembark inside the block does not leave a downed pilot. The block is 400 m around every FARP pad and load point (`config.csar.blockFarp`), 400 m around a friendly ship or small pad, and 2500 m around a friendly airfield beacon (`config.csar.blockAirfield`). The pilot hears "No CSAR" and the life rules are unchanged. Pilots already standing in that block, including ones reloaded from the CSAR save, are deleted on launch and about every 30 seconds. `world` does not write `CTD Pilot` or `Downed Pilot` groups into the next mission file.
 

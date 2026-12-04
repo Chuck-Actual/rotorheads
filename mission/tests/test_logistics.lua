@@ -473,6 +473,31 @@ T.test("return crates at the tent finds a FARP whose pad is more than 500 m away
   CTD.ctld.instance = nil
 end)
 
+T.test("a built vehicle stays on the crate", function()
+  T.fresh()
+  dofile("src/ctd/ctld.lua")
+  local inst = {}
+  CTD.ctld.installHooks(inst)
+  local moved = false
+  inst:OnAfterCratesBuild(nil, nil, nil, {}, { GetPlayerName = function() return "Hill" end }, {
+    GetName = function() return "CTD_TPL_BLUE_HMMWV_TOW#001" end,
+    Respawn = function() moved = true end,
+    GetVec2 = function() return { x = 5, y = 6 } end,
+  })
+  T.eq(moved, false)
+  local removed = 0
+  local held = { Remove = function() removed = removed + 1 end }
+  CTD.ctld.heldMenus = { ["UH-1"] = { id = 4, menu = held, unitName = "UH-1-1" } }
+  local menuInst = { MenusDone = { ["UH-1-1"] = true } }
+  GROUP = { FindByName = function() return { GetID = function() return 9 end, IsAlive = function() return true end } end }
+  CTD.ctld.releaseStaleMenus(menuInst)
+  T.eq(removed, 1)
+  T.eq(menuInst.MenusDone["UH-1-1"], nil)
+  T.eq(CTD.ctld.menuIsCurrent(9, { GetID = function() return 9 end, IsAlive = function() return true end }), true)
+  GROUP = nil
+  CTD.ctld.heldMenus = nil
+end)
+
 T.test("general supply cannot be built into a FARP", function()
   setup()
   dofile("src/ctd/ctld.lua")

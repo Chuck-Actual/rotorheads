@@ -272,6 +272,7 @@ function ctld.create()
   return inst
 end
 
+-- Built vehicles stay on the crate. Moving them with Respawn appends another copy into the live group.
 function ctld.isNasamsGroup(group)
   if not group then return false end
   local name = group.GetName and group:GetName() or ""
@@ -316,18 +317,6 @@ function ctld.rebuildNasams()
     end)
   end
   finish(1)
-end
-
--- Put a freshly built vehicle 10 m behind the tail, facing the same way as the helicopter.
-function ctld.placeBehind(group, pilot)
-  if not group or not pilot or not group:IsAlive() or not pilot:IsAlive() then return end
-  local heading = pilot:GetHeading() or 0
-  local airframe = CTD.config.airframes[pilot:GetTypeName()]
-  local length = airframe and airframe.length or 15
-  local dest = pilot:GetCoordinate():Translate(length / 2 + 10, (heading + 180) % 360)
-  group:InitZone(dest)
-  group:InitHeading(heading)
-  group:Respawn(nil, true)
 end
 
 ctld.chinookCargoMessage = "The Chinook loads and unloads crates from the rearm/refuel cargo menu. Get Crates puts them on the ground. Unload at the tent, then use Return crates to tent."
@@ -543,20 +532,55 @@ end
 
 -- Manage Crates already has eight MOOSE entries. The return command also sits on the CTLD
 -- menu itself, and it is added again whenever MOOSE rebuilds that menu.
+function ctld.groupId(group)
+  if not group or not group.GetID then return nil end
+  if group.IsAlive and not group:IsAlive() then return nil end
+  return group:GetID()
+end
+
+-- A respawn keeps the group name and gets a new id. The radio items from the dead aircraft
+-- stay registered until something removes them, and a few of those fill the F10 menu.
+function ctld.menuIsCurrent(storedId, group)
+  local id = ctld.groupId(group)
+  return storedId ~= nil and id ~= nil and storedId == id
+end
+
+function ctld.releaseStaleMenus(inst)
+  ctld.heldMenus = ctld.heldMenus or {}
+  for name, slot in pairs(ctld.heldMenus) do
+    local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
+    if not ctld.menuIsCurrent(slot.id, group) then
+      if slot.menu and slot.menu.Remove then pcall(function() slot.menu:Remove() end) end
+      ctld.heldMenus[name] = nil
+      if slot.unitName and inst.MenusDone then inst.MenusDone[slot.unitName] = nil end
+      if group then group.CTDReturnParents = nil end
+    end
+  end
+end
+
+function ctld.rememberMenus(inst)
+  if not UNIT or not UNIT.FindByName then return end
+  ctld.heldMenus = ctld.heldMenus or {}
+  for key, value in pairs(inst.CtldUnits or {}) do
+    local unitName = type(value) == "string" and value or key
+    if type(unitName) == "string" then
+      local unit = UNIT:FindByName(unitName)
+      local group = unit and unit.GetGroup and unit:GetGroup()
+      if group and group.GetName and group.CTLDTopmenu then
+        ctld.heldMenus[group:GetName()] = { menu = group.CTLDTopmenu, id = ctld.groupId(group), unitName = unitName }
+      end
+      ctld.attachReturnCommand(inst, group, unit)
+    end
+  end
+end
+
 function ctld.installMenus(inst)
   local refresh = inst._RefreshF10Menus
   if not refresh then return end
   function inst:_RefreshF10Menus()
+    ctld.releaseStaleMenus(self)
     refresh(self)
-    if not UNIT or not UNIT.FindByName then return end
-    for key, value in pairs(self.CtldUnits or {}) do
-      local unitName = type(value) == "string" and value or key
-      if type(unitName) == "string" then
-        local unit = UNIT:FindByName(unitName)
-        local group = unit and unit.GetGroup and unit:GetGroup()
-        ctld.attachReturnCommand(self, group, unit)
-      end
-    end
+    ctld.rememberMenus(self)
   end
 end
 
@@ -715,13 +739,7 @@ function ctld.installHooks(inst)
       return
     end
     if not kit then
-      -- Respawn adds units into a group that is still alive. A NASAMS piece stays where CTLD
-      -- built it and is joined into one battery instead.
-      if ctld.isNasamsGroup(Vehicle) then
-        ctld.rebuildNasams()
-        return
-      end
-      ctld.placeBehind(Vehicle, Unit)
+      if ctld.isNasamsGroup(Vehicle) then ctld.rebuildNasams() end
       return
     end
     local point = Vehicle:GetVec2()

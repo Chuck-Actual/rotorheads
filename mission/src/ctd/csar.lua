@@ -174,6 +174,14 @@ function csar.installHooks(inst)
   end
 
   function inst:_AddMedevacMenuItem()
+    self.csarMenus = self.csarMenus or {}
+    for name in pairs(self.csarMenus) do
+      local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
+      if not csar.menuIsCurrent(self.addedTo[name], group) then
+        csar.removeMenu(self, name)
+        self.addedTo[name] = nil
+      end
+    end
     local groups = self.allheligroupset and self.allheligroupset:GetSetObjects() or {}
     for _, group in pairs(groups) do
       local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
@@ -183,9 +191,13 @@ function csar.installHooks(inst)
           local unitName = unit:GetName()
           self.csarUnits = self.csarUnits or {}
           self.csarUnits[unitName] = unitName
-          if self.addedTo[group:GetName()] == nil then
-            self.addedTo[group:GetName()] = true
-            csar.buildMenu(self, group, unitName)
+          local name = group:GetName()
+          local id = csar.groupId(group)
+          if not csar.menuIsCurrent(self.addedTo[name], group) then
+            csar.removeMenu(self, name)
+            self.addedTo[name] = id or true
+            self.csarMenus = self.csarMenus or {}
+            self.csarMenus[name] = csar.buildMenu(self, group, unitName)
           end
         end
       end
@@ -599,6 +611,29 @@ function csar.trimPlayerPilots(player)
   end
 end
 
+function csar.groupId(group)
+  if not group or not group.GetID then return nil end
+  if group.IsAlive and not group:IsAlive() then return nil end
+  return group:GetID()
+end
+
+function csar.menuIsCurrent(storedId, group)
+  local id = csar.groupId(group)
+  return storedId ~= nil and id ~= nil and storedId == id
+end
+
+function csar.removeMenu(inst, groupName)
+  local menu = inst.csarMenus and inst.csarMenus[groupName]
+  if menu and menu.Remove then pcall(function() menu:Remove() end) end
+  if inst.csarMenus then inst.csarMenus[groupName] = nil end
+  local kept = {}
+  for _, slot in ipairs(csar.signalMenus or {}) do
+    local name = slot.group and slot.group.GetName and slot.group:GetName()
+    if name ~= groupName then kept[#kept + 1] = slot end
+  end
+  csar.signalMenus = kept
+end
+
 function csar.buildMenu(inst, group, unitName)
   local root = MENU_GROUP:New(group, "CSAR")
   MENU_GROUP_COMMAND:New(group, "Report on duty", root, csar.setDuty, unitName, true)
@@ -635,6 +670,7 @@ function csar.buildMenu(inst, group, unitName)
   MENU_GROUP_COMMAND:New(group, "Smoke closest MASH", mash, function()
     inst:_ReqsmokeMash(unitName)
   end)
+  return root
 end
 
 function csar.pilotsNear(unitName, radius)
