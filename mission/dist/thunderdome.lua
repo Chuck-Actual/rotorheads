@@ -1178,21 +1178,27 @@ end
 function dcs.airbases()
   local out = {}
   for _, ab in ipairs(world.getAirbases()) do
-    local p = ab:getPoint()
-    local name = ab:getName()
-    local kind = ({ [0] = "airdrome", [1] = "helipad", [2] = "ship" })[ab:getDesc().category] or "helipad"
-    -- HS02 and the other helicopter pads are stored as airdromes, but they are not logistics airfields.
-    local logistics = kind == "airdrome"
-    local runway = longestRunway(ab)
-    if runway > 0 and runway < 1000 then logistics = false end
-    if string.match(name, "^HS%d") then logistics = false end
-    table.insert(out, {
-      name = name,
-      point = { x = p.x, y = p.z },
-      kind = kind,
-      coalition = SIDES[ab:getCoalition()],
-      logistics = logistics,
-    })
+    -- A decommissioned FARP pad stays in the airbase list after its static is destroyed, with no desc.
+    local ok, row = pcall(function()
+      local desc = ab:getDesc()
+      if type(desc) ~= "table" then return nil end
+      local p = ab:getPoint()
+      local name = ab:getName()
+      local kind = ({ [0] = "airdrome", [1] = "helipad", [2] = "ship" })[desc.category] or "helipad"
+      -- HS02 and the other helicopter pads are stored as airdromes, but they are not logistics airfields.
+      local logistics = kind == "airdrome"
+      local runway = longestRunway(ab)
+      if runway > 0 and runway < 1000 then logistics = false end
+      if string.match(name, "^HS%d") then logistics = false end
+      return {
+        name = name,
+        point = { x = p.x, y = p.z },
+        kind = kind,
+        coalition = SIDES[ab:getCoalition()],
+        logistics = logistics,
+      }
+    end)
+    if ok and row then table.insert(out, row) end
   end
   return out
 end
