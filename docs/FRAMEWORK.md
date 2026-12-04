@@ -95,7 +95,7 @@ A Windows VM (hostname `Chucks_Win_VM`, user `chuck`) runs a DCS dedicated serve
 
 | What | Where |
 | --- | --- |
-| Repo | `C:\rotorheads` |
+| Repo | `C:\rotorheads`. GitHub is `Chuck-Actual/thunderdome` (the old `rotorheads` address redirects there). The DCS server list name is separate and is `Rotorheads Private`. |
 | Server install | `C:\Program Files\Eagle Dynamics\DCS World Server` (registry `HKCU:\Software\Eagle Dynamics\DCS World Server`) |
 | Server exe | `bin\DCS_server.exe`. 2.9.32.30490 on 2026-12-03, branch `dcs_server.release`. Syria is installed. |
 | MissionScripting.lua | `C:\Program Files\Eagle Dynamics\DCS World Server\Scripts\MissionScripting.lua` |
