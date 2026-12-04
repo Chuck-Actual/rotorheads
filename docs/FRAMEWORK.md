@@ -89,6 +89,30 @@ A crash, ejection, stranded crew, or disembark inside the block does not leave a
 
 Outposts, factories, red air, paratroopers, lives, map markers, convoys, and the live map each have their own module and start from `RH.start`. Red ground units in this build spawn from templates again. They are not saved and restored as live groups. That persistence was removed with the MASH rollback.
 
+## Test server
+
+A Windows VM (hostname `Chucks_Win_VM`, user `chuck`) runs a DCS dedicated server that agents use to check a build without the owner flying it. No players use it. Agents may start and stop `DCS_server.exe`. Ask the owner before editing `MissionScripting.lua`, deleting a save folder, or installing or updating DCS. The paths in the rest of this file (`Hill`, `D:\Games\DCS World`) do not exist on this VM.
+
+| What | Where |
+| --- | --- |
+| Repo | `C:\rotorheads` |
+| Server install | `C:\Program Files\Eagle Dynamics\DCS World Server` (registry `HKCU:\Software\Eagle Dynamics\DCS World Server`) |
+| Server exe | `bin\DCS_server.exe`. 2.9.32.30490 on 2026-12-03, branch `dcs_server.release`. Syria is installed. |
+| MissionScripting.lua | `C:\Program Files\Eagle Dynamics\DCS World Server\Scripts\MissionScripting.lua` |
+| Saved Games (`lfs.writedir()`) | `C:\Users\chuck\Saved Games\DCS.dcs_serverrelease`. `DCS.release_server` beside it is unused and holds only `Config`. |
+| Server config | `DCS.dcs_serverrelease\Config\serverSettings.lua`. The `missionList` holds the owner's other missions ("Chuck's Thunderdome", port 10308). Back it up before changing it for a test. |
+| Log | `DCS.dcs_serverrelease\Logs\dcs.log`, timestamps in UTC. The VM clock is America/Chicago. |
+
+`dcs_start_options.lua` in the install sets `norender=true`, `servermode=1`, and `webgui=true`. Starting `bin\DCS_server.exe` with no arguments therefore runs headless and hosts `missionList[listStartIndex]` by itself.
+
+The owner's own server scripts are in `C:\Scripts`. The scheduled task `DCS Watchdog` runs every 2 minutes and relaunches DCS when port 10308 is down. `DCS Auto Restart` kills and relaunches DCS at 6:00, 12:00, and 18:00 local time. Both do nothing while `C:\Scripts\dcs_enabled.txt` is missing, and it was missing on 2026-12-03. Check that before a test, or the watchdog relaunches the server you stopped and pings Discord. Do not create or delete that flag; it belongs to the owner. Do not copy those scripts into the repo: they contain a Discord webhook.
+
+State on 2026-12-03: none of the Rotorheads files are installed on this server (no `Missions\Rotorheads`, campaign `.miz`, `rh_hooks.lua`, or `rotorheads` save folder). `MissionScripting.lua` is still sanitized. `RH_Manual.miz` calls `lfs.writedir()` in its own MISSION START trigger, so on a sanitized server neither MOOSE nor the campaign loads, and no `[RH]` line appears. `lua5.1` is not installed on this VM, so `tests/run.lua` cannot run here yet.
+
+Install a build: `powershell -ExecutionPolicy Bypass -File tools\windows\install.ps1 -Server` copies `rotorheads.lua`, the hook, `rh_miz.lua`, and `inflate.lua`, and downloads MOOSE. It does not copy `mission\dist\rh_loader.lua` or the mission; copy those to `Missions\Rotorheads\rh_loader.lua` and `Missions\RH Manual.miz` by hand. `-Desanitize` needs an Administrator shell and the owner's approval.
+
+What the log shows: every campaign line starts with `[RH]`. A good start logs `[RH] starting Rotorheads Private`, then `[RH] campaign saved` (saved only when desanitized). A failure logs `[RH] failed while loading <module>.lua:`, `[RH] failed during start:`, or `[RH] failed to start:` (the loader). The "is live" text and the `ROTORHEADS failed …` text are on-screen `outText` only. They never reach `dcs.log`, so do not wait for them there.
+
 ## Do not repeat
 
 - Do not rebuild a FARP with `coalition.addGroup`. The dynamic-spawn list uses `coalition.addStaticObject` with `dynamicSpawn = true`, or the pad already saved in the mission.
