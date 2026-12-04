@@ -222,7 +222,20 @@ T.test("a marked FARP goes into td_syria_start.miz as a real pad with a limited 
   T.eq(entry.unlimitedAircrafts, false)
   T.eq(entry.jet_fuel.InitFuel, 2.5, "the saved 2500 kg shows as 2.5 tons in the editor")
   T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].initialAmount, 999)
-  T.eq(entry.aircrafts.planes["C-130J-30"], nil)
+  T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].unlimited, true)
+  for name, a in pairs(entry.aircrafts.planes) do T.eq(a.initialAmount, 0, "no fixed wing at a FARP: " .. name) end
+  T.ok(next(entry.aircrafts.planes) ~= nil, "planes are listed at 0, so the editor does not fill them with 100")
+  local hellfire, rockets = 0, 0
+  for _, w in ipairs(entry.weapons) do
+    if miz.isAirToGround(w.wsType) then
+      T.eq(w.initialAmount, 0)
+      hellfire = hellfire + 1
+    else
+      T.eq(w.initialAmount, miz.FARP_STOCK)
+      rockets = rockets + 1
+    end
+  end
+  T.ok(hellfire > 50 and rockets > 500, "the whole weapon list is written")
   local srcDir = unpack(readFile("td_syria_start.miz"))
   local before = assert(miz.loadTable(readFile(srcDir .. "/warehouses"), "warehouses"))
   local oldFound = staticsNamed(assert(miz.loadMission(readFile(srcDir .. "/mission"))))
@@ -357,6 +370,53 @@ T.test("a living group in the file keeps its id and loses only its dead unit", f
   T.eq(#group.units, 1)
   T.eq(group.units[1].unitId, 52)
   T.eq(group.units[1].x, 9)
+end)
+
+T.test("an editor save that put 100 of everything back is reset on the next export", function()
+  local miz = loadMiz()
+  local mission = sampleMission()
+  mission.coalition.blue.country[1].static = { group = {
+    { name = "FARP OUTLAW", units = { { name = "FARP OUTLAW", type = "FARP", category = "Heliports", unitId = 61 } } },
+    { name = "LC Pad", units = { { name = "LC Pad", type = "FARP", category = "Heliports", unitId = 62 } } },
+  } }
+  local world = { baseline = {}, seen = {}, pads = { ["FARP OUTLAW"] = 6559 }, airframes = 999, objects = {
+    { name = "FARP OUTLAW", kind = "static", farp = true, x = 0, y = 0 },
+    { name = "LC Pad", kind = "static", farp = true, x = 0, y = 0 },
+  } }
+  local _, result = miz.patch(mission, world)
+  local function editorEntry(unlimited)
+    return {
+      unlimitedMunitions = unlimited, unlimitedAircrafts = unlimited, unlimitedFuel = unlimited, dynamicSpawn = true,
+      jet_fuel = { InitFuel = 1 },
+      aircrafts = {
+        helicopters = { ["UH-1H"] = { initialAmount = 100, unlimited = false, linkDynTempl = 0, wsType = { 1, 2, 6, 166 } } },
+        planes = { ["F-16C bl.50"] = { initialAmount = 100, unlimited = false, linkDynTempl = 0, wsType = { 1, 1, 1, 7 } } },
+      },
+      weapons = {
+        { wsType = { 4, 4, 8, 59 }, initialAmount = 100 },
+        { wsType = { 4, 4, 7, 24 }, initialAmount = 100 },
+        { wsType = { 4, 7, 33, 147 }, initialAmount = 100 },
+        { wsType = { 4, 5, 9, 31 }, initialAmount = 100 },
+      },
+    }
+  end
+  local wh = miz.patchWarehouses({ warehouses = { [61] = editorEntry(false), [62] = editorEntry(true) } }, result, world)
+  local pad = wh.warehouses[61]
+  T.eq(pad.unlimitedMunitions, false)
+  T.eq(pad.unlimitedFuel, false)
+  T.eq(pad.jet_fuel.InitFuel, 6.559)
+  T.eq(pad.weapons[1].initialAmount, 0, "Hellfire starts at 0")
+  T.eq(pad.weapons[2].initialAmount, miz.FARP_STOCK, "air-to-air")
+  T.eq(pad.weapons[3].initialAmount, miz.FARP_STOCK, "rockets")
+  T.eq(pad.weapons[4].initialAmount, miz.FARP_STOCK, "bombs")
+  T.eq(#pad.weapons, 4, "the editor's list is the template, no duplicates")
+  T.eq(pad.aircrafts.helicopters["UH-1H"].unlimited, true)
+  T.eq(pad.aircrafts.planes["F-16C bl.50"].initialAmount, 0)
+  local lc = wh.warehouses[62]
+  T.eq(lc.unlimitedMunitions, true, "an unlimited pad is left alone")
+  T.eq(lc.weapons[1].initialAmount, 100)
+  local again = miz.patchWarehouses(wh, result, world)
+  T.eq(#again.warehouses[61].weapons, 4, "a second export changes nothing")
 end)
 
 T.test("a logistics center pad gets an unlimited warehouse", function()

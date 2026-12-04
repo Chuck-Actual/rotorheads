@@ -854,7 +854,7 @@ function logistics.isAirToAirMissile(item)
   return airToAir[item] == true
 end
 
--- Guns, rounds, rockets, pylons, pods, and air-to-air missiles are on the shelf.
+-- Guns, rounds, rockets, pylons, pods, bombs, tanks, and air-to-air missiles are on the shelf.
 -- Every other missile stays off it. APKs and Hercules gear stay off it too.
 function logistics.farpSupplyCount(category, item)
   if type(item) ~= "string" then return nil end
@@ -867,15 +867,15 @@ function logistics.farpSupplyCount(category, item)
   return supply[category]
 end
 
--- Hauled air-to-ground missiles, bombs, and torpedoes are the only counts worth saving.
+-- Hauled air-to-ground missiles, APKWS included, are the only weapon counts worth saving.
+-- Bombs, torpedoes, and everything else stay stocked.
 function logistics.keepHauledWeapon(item)
   if type(item) ~= "string" then return false end
   if string.find(string.upper(item), "APK", 1, true) then return false end
   if string.find(item, "weapons.missiles.", 1, true) then
     return not logistics.isAirToAirMissile(item)
   end
-  return string.find(item, "weapons.bombs.", 1, true) ~= nil
-    or string.find(item, "weapons.torpedoes.", 1, true) ~= nil
+  return false
 end
 
 -- Helicopters are restocked. Fixed wing is cleared so it cannot dynamic-spawn at a FARP.

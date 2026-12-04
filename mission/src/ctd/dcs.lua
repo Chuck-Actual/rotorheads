@@ -844,6 +844,7 @@ function dcs.spawnFarp(farp)
   local pad = COORDINATE:NewFromVec2(util.toVec2(farp))
   -- A pad restored from the editor copy is already there. Fill its warehouse instead of building a second one.
   if not dcs.objectExists(farp.name) then
+    dcs.createdPads[farp.name] = true
     local helipad = SPAWNSTATIC:NewFromType("FARP", "Heliports", country.id.USA)
     helipad:InitShape("FARPS")
     -- Dynamic spawn on, and hot start is a choice in that menu. The warehouse is filled from the save.
@@ -901,11 +902,16 @@ function dcs.writePadStock(name, stock)
   return true
 end
 
+-- Pads spawned by script this session. Their warehouse is not from a mission file, so the shelf
+-- and the helicopters are written here. A pad from the file gets those from its warehouse entry.
+dcs.createdPads = dcs.createdPads or {}
+
 function dcs.restockPad(name, stock)
   local wh = dcs.farpWarehouse(name)
   if not wh then return false end
-  dcs.topUpAirframes(wh)
-  dcs.seedFarpSupplies(wh, stock)
+  local created = dcs.createdPads[name] == true
+  if created then dcs.topUpAirframes(wh) end
+  dcs.seedFarpSupplies(wh, stock, created)
   return true
 end
 
@@ -970,13 +976,15 @@ function dcs.applyWarehouse(farp, wh)
       pcall(function() wh:setItem(item, amount) end)
     end
   end
-  dcs.topUpAirframes(wh)
-  dcs.seedFarpSupplies(wh, { missiles = farp.ammoItems })
+  local created = dcs.createdPads[farp.name] == true
+  if created then dcs.topUpAirframes(wh) end
+  dcs.seedFarpSupplies(wh, { missiles = farp.ammoItems }, created)
 end
 
--- A limited warehouse with no weapon list gives every weapon the editor default of 100.
--- Shelf items get their supply count. Air-to-ground missiles, bombs, and torpedoes get the saved amount, or 0.
-function dcs.seedFarpSupplies(wh, stock)
+-- Air-to-ground missiles get the saved amount, or 0. That also covers a file the editor saved since
+-- the last export, which still says 100. With shelf set, every other weapon gets its supply count:
+-- a pad spawned by script has no weapon list, and a limited warehouse then gives every weapon 100.
+function dcs.seedFarpSupplies(wh, stock, shelf)
   local weapons = ENUMS and ENUMS.Storage and ENUMS.Storage.weapons
   if not weapons or not CTD.logistics or not CTD.logistics.farpSupplyCount or not wh or not wh.setItem then return end
   local saved = stock and stock.missiles or {}
@@ -989,7 +997,7 @@ function dcs.seedFarpSupplies(wh, stock)
         local count
         if CTD.logistics.keepHauledWeapon(item) then
           count = type(saved[item]) == "number" and saved[item] or 0
-        else
+        elseif shelf then
           count = CTD.logistics.farpSupplyCount(category, item)
         end
         if type(count) == "number" then pcall(function() wh:setItem(item, count) end) end

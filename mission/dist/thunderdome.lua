@@ -327,9 +327,10 @@ CTD.config = {
     },
     -- Helicopters are restocked to this count on each launch. Fuel and air-to-ground missiles are not.
     airframes = 999,
-    -- On the shelf for every helicopter: guns, rounds, rockets, pylons, pods, and air-to-air missiles.
-    -- Air-to-ground missiles and fuel are not stocked. APKs stay out.
-    supply = { shells = 5000, gunmounts = 99, nurs = 999, containers = 99, adapters = 99, missiles = 99 },
+    -- On the shelf of a FARP built this session, before it is in a mission file: guns, rounds, rockets,
+    -- pylons, pods, bombs, and air-to-air missiles. Air-to-ground missiles and fuel are not stocked.
+    -- A pad in the mission file gets its shelf from the file (miz.FARP_STOCK).
+    supply = { shells = 5000, gunmounts = 99, nurs = 999, containers = 99, adapters = 99, missiles = 99, bombs = 99, torpedoes = 99, droptanks = 99 },
     -- Pad faces north. Tent, depots, and the Humvee sit on the west side and face east.
     services = {
       { kind = "static", label = "Tent", typeName = "FARP Tent", shape = "PalatkaB", category = "Fortifications", dist = 70, bearing = 270, heading = 90 },
@@ -1505,6 +1506,7 @@ function dcs.spawnFarp(farp)
   local pad = COORDINATE:NewFromVec2(util.toVec2(farp))
   -- A pad restored from the editor copy is already there. Fill its warehouse instead of building a second one.
   if not dcs.objectExists(farp.name) then
+    dcs.createdPads[farp.name] = true
     local helipad = SPAWNSTATIC:NewFromType("FARP", "Heliports", country.id.USA)
     helipad:InitShape("FARPS")
     -- Dynamic spawn on, and hot start is a choice in that menu. The warehouse is filled from the save.
@@ -1562,11 +1564,16 @@ function dcs.writePadStock(name, stock)
   return true
 end
 
+-- Pads spawned by script this session. Their warehouse is not from a mission file, so the shelf
+-- and the helicopters are written here. A pad from the file gets those from its warehouse entry.
+dcs.createdPads = dcs.createdPads or {}
+
 function dcs.restockPad(name, stock)
   local wh = dcs.farpWarehouse(name)
   if not wh then return false end
-  dcs.topUpAirframes(wh)
-  dcs.seedFarpSupplies(wh, stock)
+  local created = dcs.createdPads[name] == true
+  if created then dcs.topUpAirframes(wh) end
+  dcs.seedFarpSupplies(wh, stock, created)
   return true
 end
 
@@ -1631,13 +1638,15 @@ function dcs.applyWarehouse(farp, wh)
       pcall(function() wh:setItem(item, amount) end)
     end
   end
-  dcs.topUpAirframes(wh)
-  dcs.seedFarpSupplies(wh, { missiles = farp.ammoItems })
+  local created = dcs.createdPads[farp.name] == true
+  if created then dcs.topUpAirframes(wh) end
+  dcs.seedFarpSupplies(wh, { missiles = farp.ammoItems }, created)
 end
 
--- A limited warehouse with no weapon list gives every weapon the editor default of 100.
--- Shelf items get their supply count. Air-to-ground missiles, bombs, and torpedoes get the saved amount, or 0.
-function dcs.seedFarpSupplies(wh, stock)
+-- Air-to-ground missiles get the saved amount, or 0. That also covers a file the editor saved since
+-- the last export, which still says 100. With shelf set, every other weapon gets its supply count:
+-- a pad spawned by script has no weapon list, and a limited warehouse then gives every weapon 100.
+function dcs.seedFarpSupplies(wh, stock, shelf)
   local weapons = ENUMS and ENUMS.Storage and ENUMS.Storage.weapons
   if not weapons or not CTD.logistics or not CTD.logistics.farpSupplyCount or not wh or not wh.setItem then return end
   local saved = stock and stock.missiles or {}
@@ -1650,7 +1659,7 @@ function dcs.seedFarpSupplies(wh, stock)
         local count
         if CTD.logistics.keepHauledWeapon(item) then
           count = type(saved[item]) == "number" and saved[item] or 0
-        else
+        elseif shelf then
           count = CTD.logistics.farpSupplyCount(category, item)
         end
         if type(count) == "number" then pcall(function() wh:setItem(item, count) end) end
@@ -2960,7 +2969,7 @@ function logistics.isAirToAirMissile(item)
   return airToAir[item] == true
 end
 
--- Guns, rounds, rockets, pylons, pods, and air-to-air missiles are on the shelf.
+-- Guns, rounds, rockets, pylons, pods, bombs, tanks, and air-to-air missiles are on the shelf.
 -- Every other missile stays off it. APKs and Hercules gear stay off it too.
 function logistics.farpSupplyCount(category, item)
   if type(item) ~= "string" then return nil end
@@ -2973,15 +2982,15 @@ function logistics.farpSupplyCount(category, item)
   return supply[category]
 end
 
--- Hauled air-to-ground missiles, bombs, and torpedoes are the only counts worth saving.
+-- Hauled air-to-ground missiles, APKWS included, are the only weapon counts worth saving.
+-- Bombs, torpedoes, and everything else stay stocked.
 function logistics.keepHauledWeapon(item)
   if type(item) ~= "string" then return false end
   if string.find(string.upper(item), "APK", 1, true) then return false end
   if string.find(item, "weapons.missiles.", 1, true) then
     return not logistics.isAirToAirMissile(item)
   end
-  return string.find(item, "weapons.bombs.", 1, true) ~= nil
-    or string.find(item, "weapons.torpedoes.", 1, true) ~= nil
+  return false
 end
 
 -- Helicopters are restocked. Fixed wing is cleared so it cannot dynamic-spawn at a FARP.

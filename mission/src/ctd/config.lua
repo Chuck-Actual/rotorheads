@@ -117,9 +117,10 @@ CTD.config = {
     },
     -- Helicopters are restocked to this count on each launch. Fuel and air-to-ground missiles are not.
     airframes = 999,
-    -- On the shelf for every helicopter: guns, rounds, rockets, pylons, pods, and air-to-air missiles.
-    -- Air-to-ground missiles and fuel are not stocked. APKs stay out.
-    supply = { shells = 5000, gunmounts = 99, nurs = 999, containers = 99, adapters = 99, missiles = 99 },
+    -- On the shelf of a FARP built this session, before it is in a mission file: guns, rounds, rockets,
+    -- pylons, pods, bombs, and air-to-air missiles. Air-to-ground missiles and fuel are not stocked.
+    -- A pad in the mission file gets its shelf from the file (miz.FARP_STOCK).
+    supply = { shells = 5000, gunmounts = 99, nurs = 999, containers = 99, adapters = 99, missiles = 99, bombs = 99, torpedoes = 99, droptanks = 99 },
     -- Pad faces north. Tent, depots, and the Humvee sit on the west side and face east.
     services = {
       { kind = "static", label = "Tent", typeName = "FARP Tent", shape = "PalatkaB", category = "Fortifications", dist = 70, bearing = 270, heading = 90 },

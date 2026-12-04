@@ -126,7 +126,31 @@ T.test("a pad that has not been written yet is not read back, so the default 100
   T.eq(CTD.state.padStock["FARP OUTLAW"].missiles["weapons.missiles.AGM_114K"], 100)
 end)
 
-T.test("seeding a pad fills the shelf and sets air-to-ground weapons to the saved amount or zero", function()
+T.test("seeding a pad from the mission file writes only air-to-ground missiles", function()
+  T.fresh()
+  local saved = CTD.dcs
+  local savedWorld = world
+  world = { event = setmetatable({}, { __index = function() return 0 end }) }
+  dofile("src/ctd/dcs.lua")
+  world = savedWorld
+  local seed = CTD.dcs.seedFarpSupplies
+  CTD.dcs = saved
+  ENUMS = { Storage = { weapons = {
+    missiles = { AGM_114K = "weapons.missiles.AGM_114K", AGR_20A = "weapons.missiles.AGR_20A", AIM_9X = "weapons.missiles.AIM_9X" },
+    bombs = { MK82 = "weapons.bombs.Mk_82" },
+    nurs = { HYDRA = "weapons.nurs.HYDRA_70_M151" },
+  } } }
+  local written = {}
+  seed({ setItem = function(_, item, count) written[item] = count end }, { missiles = { ["weapons.missiles.AGM_114K"] = 4 } })
+  ENUMS = nil
+  T.eq(written["weapons.missiles.AGM_114K"], 4)
+  T.eq(written["weapons.missiles.AGR_20A"], 0, "APKWS is limited")
+  T.eq(written["weapons.missiles.AIM_9X"], nil)
+  T.eq(written["weapons.bombs.Mk_82"], nil)
+  T.eq(written["weapons.nurs.HYDRA_70_M151"], nil)
+end)
+
+T.test("seeding a pad built this session fills the shelf and sets air-to-ground missiles to the saved amount or zero", function()
   T.fresh()
   local saved = CTD.dcs
   local savedWorld = world
@@ -141,11 +165,11 @@ T.test("seeding a pad fills the shelf and sets air-to-ground weapons to the save
     nurs = { HYDRA = "weapons.nurs.HYDRA_70_M151" },
   } } }
   local written = {}
-  seed({ setItem = function(_, item, count) written[item] = count end }, { missiles = { ["weapons.missiles.AGM_114K"] = 4 } })
+  seed({ setItem = function(_, item, count) written[item] = count end }, { missiles = { ["weapons.missiles.AGM_114K"] = 4 } }, true)
   ENUMS = nil
   T.eq(written["weapons.missiles.AGM_114K"], 4)
   T.eq(written["weapons.missiles.AIM_9X"], 99)
-  T.eq(written["weapons.bombs.Mk_82"], 0)
+  T.eq(written["weapons.bombs.Mk_82"], 99)
   T.eq(written["weapons.nurs.HYDRA_70_M151"], 999)
 end)
 
@@ -672,6 +696,8 @@ T.test("FARP stocks guns, rockets, and air-to-air missiles, not air-to-ground", 
   T.ok(not CTD.logistics.keepHauledWeapon("weapons.missiles.AIM_9X"))
   T.ok(not CTD.logistics.keepHauledWeapon("weapons.nurs.HYDRA_70_M151"))
   T.ok(not CTD.logistics.keepHauledWeapon("weapons.containers.APK-9"))
+  T.ok(not CTD.logistics.keepHauledWeapon("weapons.bombs.Mk_82"))
+  T.ok(not CTD.logistics.keepHauledWeapon("weapons.torpedoes.mk46torp_name"))
   T.eq(CTD.logistics.farpAirframeCount("UH-1H"), 999)
   T.eq(CTD.logistics.farpAirframeCount("AH-64D_BLK_II"), 999)
   T.eq(CTD.logistics.farpAirframeCount("C-130J-30"), 0)
