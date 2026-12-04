@@ -530,6 +530,34 @@ function dcs.airbases()
   return out
 end
 
+-- FARP pads. DCS returns a pad from world.getAirbases with the helipad category; the static
+-- object list may not include it.
+function dcs.helipads()
+  local out = {}
+  if not world or not world.getAirbases then return out end
+  local ok, list = pcall(world.getAirbases)
+  if not ok or type(list) ~= "table" then return out end
+  for _, ab in ipairs(list) do
+    local okRow, row = pcall(function()
+      local desc = ab:getDesc()
+      if not desc or desc.category ~= 1 then return nil end
+      local p = ab:getPoint()
+      return { name = ab:getName(), x = p.x, y = p.z, side = SIDES[ab:getCoalition()] or "neutral", typeName = "FARP" }
+    end)
+    if okRow and row and type(row.name) == "string" then out[#out + 1] = row end
+  end
+  return out
+end
+
+function dcs.padExists(name)
+  if dcs.objectExists(name) then return true end
+  if not Airbase or not Airbase.getByName then return false end
+  local ok, ab = pcall(Airbase.getByName, name)
+  if not ok or not ab then return false end
+  local okDesc, desc = pcall(function() return ab:getDesc() end)
+  return okDesc and desc ~= nil
+end
+
 function dcs.nearBase(pos, radius)
   for _, ab in ipairs(dcs.airbases()) do
     if ab.coalition ~= "red" and util.distance(ab.point, pos) <= (ab.kind == "airdrome" and radius * 4 or radius) then return true end

@@ -386,6 +386,36 @@ T.test("a decommissioned FARP pad leaves the file even while the live snapshot s
   T.eq(moved.x, 80000)
 end)
 
+T.test("a blue pad whose tent is gone leaves the file even when the live mission never listed it", function()
+  local miz = loadMiz()
+  local mission = sampleMission()
+  local function pad(name, x, y, id)
+    return { name = name, x = x, y = y, units = { { name = name, type = "FARP", category = "Heliports", unitId = id, x = x, y = y } } }
+  end
+  mission.coalition.blue.country[1].static = { group = {
+    pad("static1-4", 40763, 9580, 77),
+    pad("static1-5", 50000, 9580, 78),
+    { name = "static1-9", x = 50000, y = 9510, units = { { name = "static1-9", type = "FARP Tent", shape_name = "PalatkaB", category = "Fortifications", unitId = 79, x = 50000, y = 9510 } } },
+    pad("FARP Pinto", 41000, 12000, 80),
+    pad("FARP Shot", 60000, 9580, 81),
+    { name = "Shot Tent", x = 60000, y = 9510, units = { { name = "Shot Tent", type = "FARP Tent", category = "Fortifications", unitId = 82, x = 60000, y = 9510 } } },
+  } }
+  mission.coalition.red = { country = { { id = 0, static = { group = { pad("Static FARP-1-1", 9, 9, 83) } } } } }
+  T.eq(table.concat(miz.barePads(mission, {}, {}), ","), "FARP Pinto,static1-4")
+  miz.patch(mission, {
+    baseline = { ["Shot Tent"] = true }, seen = {}, objects = {},
+    farps = { { name = "FARP Pinto", x = 41000, y = 12000, pending = true } },
+    farpServices = {},
+  })
+  local found = staticsNamed(mission)
+  T.eq(found["static1-4"], nil)
+  T.eq(found["static1-5"], 1)
+  T.eq(found["FARP Pinto"], 1, "a marked FARP keeps its pad before its tent is built")
+  T.eq(found["Static FARP-1-1"], 1)
+  T.eq(found["Shot Tent"], nil)
+  T.eq(found["FARP Shot"], nil, "a pad whose tent left the file goes with it")
+end)
+
 T.test("a living group in the file keeps its id and loses only its dead unit", function()
   local miz = loadMiz()
   local mission = sampleMission()

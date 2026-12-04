@@ -138,6 +138,28 @@ function fake.new()
     return out
   end
   function dcs.airbases() return w.airbases end
+  -- DCS lists a FARP pad as an airbase; w.airbasePads stands in for pads that the static list leaves out.
+  w.airbasePads = {}
+  function dcs.helipads()
+    local out = {}
+    for name, pad in pairs(w.airbasePads) do
+      if pad.alive ~= false then
+        out[#out + 1] = { name = name, x = pad.point.x, y = pad.point.y, side = pad.side or "blue", typeName = "FARP" }
+      end
+    end
+    return out
+  end
+  w.silenced = {}
+  function dcs.silenceFarp(name)
+    w.silenced[name] = true
+    if w.airbasePads[name] then w.airbasePads[name].side = "neutral" end
+    dcs.destroyStatic(name)
+  end
+  function dcs.padExists(name)
+    local static = w.statics[name]
+    if static and static.alive then return true end
+    return w.airbasePads[name] ~= nil and w.airbasePads[name].alive ~= false
+  end
   function dcs.nearBase(pos, radius)
     for _, ab in ipairs(w.airbases) do if util.distance(ab.point, pos) <= radius then return true end end
     for _, f in pairs(CTD.state.farps) do if util.distance(f, pos) <= radius then return true end end

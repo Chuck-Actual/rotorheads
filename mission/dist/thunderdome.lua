@@ -1197,6 +1197,34 @@ function dcs.airbases()
   return out
 end
 
+-- FARP pads. DCS returns a pad from world.getAirbases with the helipad category; the static
+-- object list may not include it.
+function dcs.helipads()
+  local out = {}
+  if not world or not world.getAirbases then return out end
+  local ok, list = pcall(world.getAirbases)
+  if not ok or type(list) ~= "table" then return out end
+  for _, ab in ipairs(list) do
+    local okRow, row = pcall(function()
+      local desc = ab:getDesc()
+      if not desc or desc.category ~= 1 then return nil end
+      local p = ab:getPoint()
+      return { name = ab:getName(), x = p.x, y = p.z, side = SIDES[ab:getCoalition()] or "neutral", typeName = "FARP" }
+    end)
+    if okRow and row and type(row.name) == "string" then out[#out + 1] = row end
+  end
+  return out
+end
+
+function dcs.padExists(name)
+  if dcs.objectExists(name) then return true end
+  if not Airbase or not Airbase.getByName then return false end
+  local ok, ab = pcall(Airbase.getByName, name)
+  if not ok or not ab then return false end
+  local okDesc, desc = pcall(function() return ab:getDesc() end)
+  return okDesc and desc ~= nil
+end
+
 function dcs.nearBase(pos, radius)
   for _, ab in ipairs(dcs.airbases()) do
     if ab.coalition ~= "red" and util.distance(ab.point, pos) <= (ab.kind == "airdrome" and radius * 4 or radius) then return true end
@@ -2282,6 +2310,28 @@ function logistics.assignFarpNames()
   end
 end
 
+-- Every FARP pad in the live mission. DCS lists a pad as an airbase, so the static list alone can miss it.
+function logistics.livePads()
+  local pads, seen = {}, {}
+  local function add(row)
+    local kind = row.typeName or ""
+    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
+    if pad and type(row.name) == "string" and row.name ~= "" and not seen[row.name] and row.x and row.y then
+      seen[row.name] = true
+      pads[#pads + 1] = row
+    end
+  end
+  for _, static in ipairs(CTD.dcs.staticObjects and CTD.dcs.staticObjects() or {}) do add(static) end
+  if CTD.dcs.helipads then
+    local ok, list = pcall(CTD.dcs.helipads)
+    if ok and type(list) == "table" then
+      for _, row in ipairs(list) do add(row) end
+    end
+  end
+  table.sort(pads, function(a, b) return a.name < b.name end)
+  return pads
+end
+
 -- The tent stands about 70 m from its pad. A pad with nothing there was decommissioned:
 -- DCS leaves the pad model, and the tent is already gone.
 function logistics.tentNear(point, radius)
@@ -2826,15 +2876,11 @@ local function serviceBeside(farp, pieces)
   return extra
 end
 
+-- An editor FARP found through its tent sits on the tent, about 70 m from the pad.
 local function padsNear(farp)
   local found = {}
-  if not CTD.dcs.staticObjects then return found end
-  for _, static in ipairs(CTD.dcs.staticObjects()) do
-    local kind = static.typeName or ""
-    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
-    if pad and static.name and static.side ~= "red" and util.distance(static, farp) <= 80 then
-      found[#found + 1] = static.name
-    end
+  for _, pad in ipairs(logistics.livePads()) do
+    if pad.side ~= "red" and util.distance(pad, farp) <= 120 then found[#found + 1] = pad.name end
   end
   table.sort(found)
   return found
@@ -3465,27 +3511,29 @@ end
 -- Once a launch no longer contains the pad, its name can be used again.
 function logistics.releaseRetiredPads()
   local retired = CTD.state.retiredPads
-  if type(retired) ~= "table" or not CTD.dcs.objectExists then return end
+  local exists = CTD.dcs.padExists or CTD.dcs.objectExists
+  if type(retired) ~= "table" or not exists then return end
   for name in pairs(retired) do
-    if not CTD.dcs.objectExists(name) then retired[name] = nil end
+    if not exists(name) then retired[name] = nil end
   end
 end
 
 -- A pad that still exists after decommission has no tent. Drop the campaign record too,
 -- including one that an earlier launch adopted again, so the next file does not write the pad back.
+-- A blue pad with no tent, away from an airfield. Fat Cow pads have no tent by design.
+-- Neutral helipads that ship with the map are in the airbase list too, so only blue counts.
+local function barePad(pad)
+  if pad.side ~= "blue" or pad.name:sub(1, 8) == "Fat Cow " then return false end
+  if logistics.tentNear(pad, 100) then return false end
+  return logistics.airfieldNear(pad, fcfg().lcAirfieldRadius) == nil
+end
+
 function logistics.dropBarePads()
   local dropped = {}
-  local statics = CTD.dcs.staticObjects and CTD.dcs.staticObjects() or {}
-  local function barePad(static)
-    local kind = static.typeName or ""
-    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
-    local fatcow = type(static.name) == "string" and static.name:sub(1, 8) == "Fat Cow "
-    return pad and not fatcow and static.side ~= "red" and static.name and not logistics.tentNear(static, 100)
-  end
-  for _, static in ipairs(statics) do
-    if barePad(static) then
-      local farp = CTD.state.farps and CTD.state.farps[static.name]
-      if farp and not farp.pending then CTD.state.farps[static.name] = nil end
+  for _, static in ipairs(logistics.livePads()) do
+    local farp = CTD.state.farps and CTD.state.farps[static.name]
+    if barePad(static) and (not farp or (farp.editor and not farp.lc)) then
+      if farp then CTD.state.farps[static.name] = nil end
       if CTD.state.padStock then CTD.state.padStock[static.name] = nil end
       logistics.retirePadName(static.name)
       if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(static.name) end
@@ -3500,13 +3548,9 @@ end
 -- A pad left behind by an earlier decommission is not one of the FARPs in the save.
 -- Remember it so the campaign file being written leaves it out.
 function logistics.retireOrphanPads()
-  if not CTD.dcs.staticObjects then return {} end
   local retired = {}
-  for _, static in ipairs(CTD.dcs.staticObjects()) do
-    local kind = static.typeName or ""
-    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
-    local fatcow = type(static.name) == "string" and static.name:sub(1, 8) == "Fat Cow "
-    if pad and not fatcow and static.side ~= "red" and static.name and not logistics.padIsTracked(static.name) then
+  for _, static in ipairs(logistics.livePads()) do
+    if barePad(static) and not logistics.padIsTracked(static.name) and not logistics.farpAt(static, 150) then
       logistics.retirePadName(static.name)
       if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(static.name) end
       retired[#retired + 1] = static.name

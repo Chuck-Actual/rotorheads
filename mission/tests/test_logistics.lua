@@ -905,6 +905,46 @@ T.test("decommissioning a FARP removes the pad and places one crate", function()
   T.ok(CTD.state.farps["LC Bassel"].lc)
 end)
 
+T.test("decommission retires an editor pad that DCS lists only as an airbase", function()
+  local w = setup()
+  dofile("src/ctd/ctld.lua")
+  w.statics["static1-7"] = { alive = true, typeName = "FARP Tent", point = { x = 80000, y = -70 }, side = "blue" }
+  w.airbasePads["static1-4"] = { point = { x = 80000, y = 0 } }
+  CTD.logistics.discoverEditorPads()
+  T.ok(CTD.state.farps["static1-7"], "the editor FARP is found through its tent")
+  T.eq(CTD.logistics.retireOrphanPads()[1], nil, "a pad beside a tracked tent is not an orphan")
+  CTD.state.world = { objects = {}, baseline = {}, seen = {} }
+  local inst = {
+    Cargo_Crates = { { Name = "FARP Crate", GetName = function() return "FARP Crate" end } },
+    _GetCrates = function() return true end,
+    _SendMessage = function() end,
+  }
+  T.eq(CTD.ctld.decommissionFarpNearby(inst, {}, { GetVec2 = function() return { x = 80030, y = -40 } end }), true)
+  T.eq(CTD.state.farps["static1-7"], nil)
+  T.eq(w.statics["static1-7"].alive, false)
+  T.eq(CTD.state.retiredPads["static1-4"], true)
+  T.eq(w.silenced["static1-4"], true)
+  T.eq(w.airbasePads["static1-4"].side, "neutral")
+
+  CTD.state.retiredPads = {}
+  w.airbasePads["static1-4"].side = "blue"
+  w.airbasePads["Fat Cow 1"] = { point = { x = 60000, y = 0 } }
+  w.airbasePads["Static FARP-1-1"] = { point = { x = 70000, y = 0 }, side = "red" }
+  w.airbasePads["Bassel helipad"] = { point = { x = 300, y = 300 } }
+  w.statics["MUSTANG tent"] = { alive = true, typeName = "FARP Tent", point = { x = 100000, y = -70 }, side = "blue" }
+  w.airbasePads["static1-5"] = { point = { x = 100000, y = 0 } }
+  CTD.logistics.discoverEditorPads()
+  local retired = CTD.logistics.retireOrphanPads()
+  T.eq(#retired, 1)
+  T.eq(retired[1], "static1-4")
+  T.eq(CTD.state.retiredPads["static1-5"], nil)
+  CTD.logistics.releaseRetiredPads()
+  T.eq(CTD.state.retiredPads["static1-4"], true, "the name stays reserved while DCS still has the pad")
+  w.airbasePads["static1-4"] = nil
+  CTD.logistics.releaseRetiredPads()
+  T.eq(CTD.state.retiredPads["static1-4"], nil)
+end)
+
 T.test("packing a MASH removes the tent and places the six build crates", function()
   local w = setup()
   dofile("src/ctd/ctld.lua")

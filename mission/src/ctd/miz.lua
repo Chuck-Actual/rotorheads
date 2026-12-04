@@ -944,6 +944,50 @@ local function padUnit(group)
   return nil
 end
 
+miz.TENT_REACH = 100
+
+local function isTentUnit(unit)
+  if type(unit) ~= "table" then return false end
+  local kind = string.lower(tostring(unit.type or "") .. " " .. tostring(unit.shape_name or ""))
+  if string.find(kind, "tent04", 1, true) or string.find(kind, "m92", 1, true) then return false end
+  return string.find(kind, "farp tent", 1, true) ~= nil or string.find(kind, "palatka", 1, true) ~= nil
+end
+
+-- Blue and neutral heliports in the file with no FARP tent within TENT_REACH and no campaign record.
+-- Names already in drop do not count as tents.
+function miz.barePads(mission, drop, farpByName)
+  drop = drop or {}
+  farpByName = farpByName or {}
+  local tents, pads = {}, {}
+  walkCountries(mission, function(side, country)
+    for _, group in pairs(country.static and type(country.static.group) == "table" and country.static.group or {}) do
+      if type(group) == "table" and not drop[groupLabel(group) or ""] then
+        for _, unit in pairs(type(group.units) == "table" and group.units or {}) do
+          if isTentUnit(unit) and type(unit.x) == "number" and type(unit.y) == "number" then
+            tents[#tents + 1] = unit
+          end
+        end
+        local pad = padUnit(group)
+        local name = groupLabel(group)
+        if pad and side ~= "red" and type(name) == "string" and not farpByName[name] and type(pad.x) == "number" and type(pad.y) == "number" then
+          pads[#pads + 1] = { name = name, x = pad.x, y = pad.y }
+        end
+      end
+    end
+  end)
+  local bare = {}
+  for _, pad in ipairs(pads) do
+    local covered = false
+    for _, tent in ipairs(tents) do
+      local dx, dy = tent.x - pad.x, tent.y - pad.y
+      if dx * dx + dy * dy <= miz.TENT_REACH * miz.TENT_REACH then covered = true break end
+    end
+    if not covered then bare[#bare + 1] = pad.name end
+  end
+  table.sort(bare)
+  return bare
+end
+
 -- Returns what the warehouses file needs: unit ids that left the mission and pads that joined it.
 function miz.patch(mission, world)
   -- Everything the campaign has ever saved and is no longer alive leaves the file, so a
@@ -989,6 +1033,10 @@ function miz.patch(mission, world)
       if not farpByName[obj.name] then drop[obj.name] = true end
     end
   end
+  -- DCS lists a FARP pad as an airbase, not a static object, so the live snapshot never has it.
+  -- Decommission deletes the tent, and the tent leaves the file. A blue pad in the file with no
+  -- tent beside it and no campaign record is that pad.
+  for _, name in ipairs(miz.barePads(mission, drop, farpByName)) do drop[name] = true end
   walkCountries(mission, function(_, country)
     for _, bucket in ipairs({ "vehicle", "ship", "static" }) do
       if country[bucket] and type(country[bucket].group) == "table" then
