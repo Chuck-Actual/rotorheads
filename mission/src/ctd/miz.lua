@@ -889,7 +889,7 @@ function miz.normalizeFarp(entry, template, opts)
   for _, a in pairs(helis) do
     if type(a) == "table" then
       a.initialAmount = opts.airframes or 999
-      a.unlimited = true
+      a.unlimited = false
     end
   end
   for _, a in pairs(planes) do

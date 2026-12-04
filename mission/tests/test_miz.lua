@@ -222,7 +222,7 @@ T.test("a marked FARP goes into td_syria_start.miz as a real pad with a limited 
   T.eq(entry.unlimitedAircrafts, false)
   T.eq(entry.jet_fuel.InitFuel, 2.5, "the saved 2500 kg shows as 2.5 tons in the editor")
   T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].initialAmount, 999)
-  T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].unlimited, true)
+  T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].unlimited, false)
   for name, a in pairs(entry.aircrafts.planes) do T.eq(a.initialAmount, 0, "no fixed wing at a FARP: " .. name) end
   T.ok(next(entry.aircrafts.planes) ~= nil, "planes are listed at 0, so the editor does not fill them with 100")
   local hellfire, rockets = 0, 0
@@ -410,7 +410,7 @@ T.test("an editor save that put 100 of everything back is reset on the next expo
   T.eq(pad.weapons[3].initialAmount, miz.FARP_STOCK, "rockets")
   T.eq(pad.weapons[4].initialAmount, miz.FARP_STOCK, "bombs")
   T.eq(#pad.weapons, 4, "the editor's list is the template, no duplicates")
-  T.eq(pad.aircrafts.helicopters["UH-1H"].unlimited, true)
+  T.eq(pad.aircrafts.helicopters["UH-1H"].unlimited, false)
   T.eq(pad.aircrafts.planes["F-16C bl.50"].initialAmount, 0)
   local lc = wh.warehouses[62]
   T.eq(lc.unlimitedMunitions, true, "an unlimited pad is left alone")
