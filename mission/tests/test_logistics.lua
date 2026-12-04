@@ -360,12 +360,14 @@ T.test("Return crates to tent is on the CTLD menu", function()
   CTD.ctld.installMenus(inst)
   inst:_RefreshF10Menus()
   inst:_RefreshF10Menus()
-  T.eq(#added, 4)
+  T.eq(#added, 6)
   T.eq(added[1].label, "Show logistics zones")
   T.eq(added[1].parent.name, "top")
   T.eq(added[2].label, "Return crates to tent")
-  T.eq(added[3].parent.name, "crates")
-  T.eq(added[4].label, "Return crates to tent")
+  T.eq(added[3].label, "Decommission FARP")
+  T.eq(added[4].parent.name, "crates")
+  T.eq(added[5].label, "Return crates to tent")
+  T.eq(added[6].label, "Decommission FARP")
   CTD.ctld.instance = { _SendMessage = function() end }
   CTD.ctld.returnCratesToTent(inst, group, unit)
   T.eq(removed, 0)
@@ -818,6 +820,67 @@ T.test("an editor MASH zone is not spawned and its tent is removed", function()
   T.eq(CTD.state.world.baseline["MASH Bassel tent"], nil)
   T.ok(CTD.world.excluded("MASH Bassel tent"))
   T.ok(not CTD.world.excluded("CTD_FARP_Bassel Tent"))
+end)
+
+T.test("decommissioning a FARP removes the pad and places one crate", function()
+  local w = setup()
+  dofile("src/ctd/ctld.lua")
+  CTD.logistics.register("FARP OUTLAW", { x = 80000, y = 0 }, { built = true, label = "FARP OUTLAW" })
+  CTD.state.padStock["FARP OUTLAW"] = { fuelKg = 2500, missiles = {}, granted = true }
+  w.statics["FARP OUTLAW"] = { alive = true, typeName = "FARP", point = { x = 80000, y = 0 }, side = "blue" }
+  w.statics["FARP OUTLAW Tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80000, y = -70 }, side = "blue" }
+  w.statics["editor tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80020, y = 0 }, side = "blue" }
+  w.statics["Far crate"] = { alive = true, typeName = "container_cargo", point = { x = 90000, y = 0 }, side = "blue" }
+  CTD.state.world = {
+    objects = {
+      { name = "FARP OUTLAW", x = 80000, y = 0 },
+      { name = "FARP OUTLAW Tent", x = 80000, y = -70 },
+      { name = "Keep Me", x = 1, y = 1 },
+    },
+    baseline = { ["FARP OUTLAW"] = true },
+    seen = {},
+  }
+  w.drawings["farp-stock-FARP OUTLAW"] = true
+  local calls = {}
+  local cargo = { Name = "FARP Crate", GetName = function() return "FARP Crate" end }
+  local inst = {
+    Cargo_Crates = { cargo },
+    _GetCrates = function(_, _, _, _, number, drop, pack, quiet)
+      calls[#calls + 1] = { number = number, drop = drop, pack = pack, quiet = quiet }
+      return true
+    end,
+    _SendMessage = function() end,
+  }
+  local unit = { GetVec2 = function() return { x = 80040, y = -70 } end }
+  T.eq(CTD.logistics.farpCrateCount(), 1)
+  T.eq(CTD.ctld.decommissionFarpNearby(inst, {}, unit), true)
+  T.eq(calls[1].number, 1)
+  T.eq(calls[1].pack, true)
+  T.eq(calls[1].drop, false)
+  T.eq(CTD.state.farps["FARP OUTLAW"], nil)
+  T.eq(CTD.state.padStock["FARP OUTLAW"], nil)
+  T.eq(CTD.logistics.farpNameInUse("FARP OUTLAW"), false)
+  T.eq(w.statics["FARP OUTLAW"].alive, false)
+  T.eq(w.statics["FARP OUTLAW Tent"].alive, false)
+  T.eq(w.statics["editor tent"].alive, false)
+  T.eq(w.statics["Far crate"].alive, true)
+  T.eq(CTD.state.world.seen["FARP OUTLAW"], true)
+  T.eq(CTD.state.world.seen["editor tent"], true)
+  T.eq(CTD.state.world.baseline["FARP OUTLAW"], nil)
+  local names = {}
+  for _, obj in ipairs(CTD.state.world.objects) do names[obj.name] = true end
+  T.eq(names["FARP OUTLAW"], nil)
+  T.eq(names["Keep Me"], true)
+  T.eq(w.drawings["farp-stock-FARP OUTLAW"], nil)
+
+  CTD.logistics.register("FARP MUSTANG", { x = 120000, y = 0 }, { built = true, label = "FARP MUSTANG" })
+  T.eq(CTD.ctld.decommissionFarpNearby(inst, {}, unit), false)
+  T.ok(CTD.state.farps["FARP MUSTANG"])
+  inst._GetCrates = function() return false end
+  T.eq(CTD.ctld.decommissionFarpNearby(inst, {}, { GetVec2 = function() return { x = 120010, y = 0 } end }), false)
+  T.ok(CTD.state.farps["FARP MUSTANG"])
+  T.eq(CTD.ctld.decommissionFarpNearby(inst, {}, { GetVec2 = function() return { x = 500, y = 0 } end }), false)
+  T.ok(CTD.state.farps["LC Bassel"].lc)
 end)
 
 T.test("packing a MASH removes the tent and places the six build crates", function()

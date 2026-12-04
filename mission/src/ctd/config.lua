@@ -91,8 +91,13 @@ CTD.config = {
   },
 
   farp = {
-    -- Testing build: six of the same small CDS crates make one FARP, so a Chinook can haul the whole kit.
+    -- Six of the same small CDS crates make one FARP, so a Chinook can haul the whole kit.
     cratesForFarp = 6,
+    -- While decommission is being tested, one crate builds a FARP and one crate comes back when it is packed.
+    -- Set this to nil to use cratesForFarp again.
+    testCratesForFarp = 1,
+    -- Land within this distance of the pad or its tent to pack the FARP back into crates.
+    packRadius = 150,
     farpCrateMass = 400,
     -- A new FARP has to sit at least a mile from every FARP and every Logistics Center.
     minSeparation = 1609.344,

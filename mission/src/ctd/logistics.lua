@@ -74,6 +74,13 @@ function logistics.labelIsPlaceholder(label)
   return false
 end
 
+-- The test override is 1. Nil uses the real six-crate kit.
+function logistics.farpCrateCount()
+  local test = fcfg().testCratesForFarp
+  if type(test) == "number" and test >= 1 then return math.floor(test) end
+  return fcfg().cratesForFarp or 6
+end
+
 function logistics.farpNameInUse(label, except)
   for _, farp in pairs(CTD.state.farps) do
     if farp ~= except and (farp.label == label or farp.name == label) then return true end
@@ -574,6 +581,95 @@ function logistics.dropStackedFarps()
   end
   if #dropped > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
   return dropped
+end
+
+-- How close the helicopter is to this FARP, counting a landing next to its tent.
+function logistics.farpReach(farp, point)
+  local best = util.distance(farp, point)
+  if not CTD.dcs.staticObjects then return best end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local tent = kind == "FARP Tent" or string.find(string.lower(kind .. " " .. (static.display or "")), "farp tent", 1, true)
+    if tent and util.distance(static, farp) <= 200 then
+      local d = util.distance(static, point)
+      if d < best then best = d end
+    end
+  end
+  return best
+end
+
+-- A built or marked FARP the player can pack. A logistics center stays.
+function logistics.nearestPackableFarp(point, radius)
+  radius = radius or fcfg().packRadius or 150
+  local best, bestDist
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if type(farp) == "table" and not farp.lc and (farp.built or farp.pending or farp.editor) then
+      local d = logistics.farpReach(farp, point)
+      if d <= radius and (not bestDist or d < bestDist) then best, bestDist = farp, d end
+    end
+  end
+  return best, bestDist
+end
+
+function logistics.nearestLogisticsCenter(point, radius)
+  radius = radius or fcfg().packRadius or 150
+  local best, bestDist
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if type(farp) == "table" and farp.lc then
+      local d = logistics.farpReach(farp, point)
+      if d <= radius and (not bestDist or d < bestDist) then best, bestDist = farp, d end
+    end
+  end
+  return best, bestDist
+end
+
+local function forgetPiece(saved, name)
+  if saved and saved.objects then
+    local kept = {}
+    for _, obj in ipairs(saved.objects) do
+      if obj.name ~= name then kept[#kept + 1] = obj end
+    end
+    saved.objects = kept
+  end
+  if saved and saved.baseline then saved.baseline[name] = nil end
+  if saved and saved.seen then saved.seen[name] = true end
+end
+
+local function serviceBeside(farp, pieces)
+  local extra = {}
+  if not CTD.dcs.staticObjects then return extra end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local service = kind == "FARP Tent" or kind == "FARP Fuel Depot" or kind == "FARP Ammo Dump Coating" or kind == "Windsock"
+    if service and static.name and not pieces[static.name] and util.distance(static, farp) <= 120 then
+      extra[#extra + 1] = static.name
+    end
+  end
+  table.sort(extra)
+  return extra
+end
+
+-- Take the FARP out of the campaign and delete its pad and service pieces. The crate is CTLD's job.
+-- The name goes into seen so the next campaign file drops the pad that was already written there.
+function logistics.decommissionFarp(name)
+  local farp = CTD.state.farps and CTD.state.farps[name]
+  if not farp or farp.lc then return nil end
+  local pieces = logistics.pieceNames(name)
+  for _, extra in ipairs(serviceBeside(farp, pieces)) do pieces[extra] = true end
+  CTD.state.farps[name] = nil
+  if CTD.state.padStock then CTD.state.padStock[name] = nil end
+  local saved = CTD.state.world
+  for pieceName in pairs(pieces) do forgetPiece(saved, pieceName) end
+  for pieceName in pairs(pieces) do
+    if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
+    if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(pieceName) end
+  end
+  if CTD.dcs.removeDrawing then
+    CTD.dcs.removeDrawing("farp-stock-" .. name)
+    CTD.dcs.removeDrawing("pending-" .. name)
+  end
+  if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  return farp
 end
 
 -- In a save copy every built FARP is already a pad in the file. One that is missing was deleted in the editor.

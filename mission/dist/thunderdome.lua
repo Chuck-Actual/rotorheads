@@ -301,8 +301,13 @@ CTD.config = {
   },
 
   farp = {
-    -- Testing build: six of the same small CDS crates make one FARP, so a Chinook can haul the whole kit.
+    -- Six of the same small CDS crates make one FARP, so a Chinook can haul the whole kit.
     cratesForFarp = 6,
+    -- While decommission is being tested, one crate builds a FARP and one crate comes back when it is packed.
+    -- Set this to nil to use cratesForFarp again.
+    testCratesForFarp = 1,
+    -- Land within this distance of the pad or its tent to pack the FARP back into crates.
+    packRadius = 150,
     farpCrateMass = 400,
     -- A new FARP has to sit at least a mile from every FARP and every Logistics Center.
     minSeparation = 1609.344,
@@ -2189,6 +2194,13 @@ function logistics.labelIsPlaceholder(label)
   return false
 end
 
+-- The test override is 1. Nil uses the real six-crate kit.
+function logistics.farpCrateCount()
+  local test = fcfg().testCratesForFarp
+  if type(test) == "number" and test >= 1 then return math.floor(test) end
+  return fcfg().cratesForFarp or 6
+end
+
 function logistics.farpNameInUse(label, except)
   for _, farp in pairs(CTD.state.farps) do
     if farp ~= except and (farp.label == label or farp.name == label) then return true end
@@ -2689,6 +2701,95 @@ function logistics.dropStackedFarps()
   end
   if #dropped > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
   return dropped
+end
+
+-- How close the helicopter is to this FARP, counting a landing next to its tent.
+function logistics.farpReach(farp, point)
+  local best = util.distance(farp, point)
+  if not CTD.dcs.staticObjects then return best end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local tent = kind == "FARP Tent" or string.find(string.lower(kind .. " " .. (static.display or "")), "farp tent", 1, true)
+    if tent and util.distance(static, farp) <= 200 then
+      local d = util.distance(static, point)
+      if d < best then best = d end
+    end
+  end
+  return best
+end
+
+-- A built or marked FARP the player can pack. A logistics center stays.
+function logistics.nearestPackableFarp(point, radius)
+  radius = radius or fcfg().packRadius or 150
+  local best, bestDist
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if type(farp) == "table" and not farp.lc and (farp.built or farp.pending or farp.editor) then
+      local d = logistics.farpReach(farp, point)
+      if d <= radius and (not bestDist or d < bestDist) then best, bestDist = farp, d end
+    end
+  end
+  return best, bestDist
+end
+
+function logistics.nearestLogisticsCenter(point, radius)
+  radius = radius or fcfg().packRadius or 150
+  local best, bestDist
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if type(farp) == "table" and farp.lc then
+      local d = logistics.farpReach(farp, point)
+      if d <= radius and (not bestDist or d < bestDist) then best, bestDist = farp, d end
+    end
+  end
+  return best, bestDist
+end
+
+local function forgetPiece(saved, name)
+  if saved and saved.objects then
+    local kept = {}
+    for _, obj in ipairs(saved.objects) do
+      if obj.name ~= name then kept[#kept + 1] = obj end
+    end
+    saved.objects = kept
+  end
+  if saved and saved.baseline then saved.baseline[name] = nil end
+  if saved and saved.seen then saved.seen[name] = true end
+end
+
+local function serviceBeside(farp, pieces)
+  local extra = {}
+  if not CTD.dcs.staticObjects then return extra end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local service = kind == "FARP Tent" or kind == "FARP Fuel Depot" or kind == "FARP Ammo Dump Coating" or kind == "Windsock"
+    if service and static.name and not pieces[static.name] and util.distance(static, farp) <= 120 then
+      extra[#extra + 1] = static.name
+    end
+  end
+  table.sort(extra)
+  return extra
+end
+
+-- Take the FARP out of the campaign and delete its pad and service pieces. The crate is CTLD's job.
+-- The name goes into seen so the next campaign file drops the pad that was already written there.
+function logistics.decommissionFarp(name)
+  local farp = CTD.state.farps and CTD.state.farps[name]
+  if not farp or farp.lc then return nil end
+  local pieces = logistics.pieceNames(name)
+  for _, extra in ipairs(serviceBeside(farp, pieces)) do pieces[extra] = true end
+  CTD.state.farps[name] = nil
+  if CTD.state.padStock then CTD.state.padStock[name] = nil end
+  local saved = CTD.state.world
+  for pieceName in pairs(pieces) do forgetPiece(saved, pieceName) end
+  for pieceName in pairs(pieces) do
+    if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
+    if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(pieceName) end
+  end
+  if CTD.dcs.removeDrawing then
+    CTD.dcs.removeDrawing("farp-stock-" .. name)
+    CTD.dcs.removeDrawing("pending-" .. name)
+  end
+  if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  return farp
 end
 
 -- In a save copy every built FARP is already a pad in the file. One that is missing was deleted in the editor.
@@ -4664,7 +4765,7 @@ function ctld.create()
   ctld.ensureKitTemplate(c.kits.farp.template)
   ctld.ensureKitTemplate(c.kits.mash.template)
   if c.kits.generalSupply then ctld.ensureKitTemplate(c.kits.generalSupply.template) end
-  addCrates(c.kits.farp.name, c.kits.farp.template, CTLD_CARGO.Enum.FOB, c.farp.cratesForFarp, c.farp.farpCrateMass, "FARP AND MASH")
+  addCrates(c.kits.farp.name, c.kits.farp.template, CTLD_CARGO.Enum.FOB, CTD.logistics.farpCrateCount(), c.farp.farpCrateMass, "FARP AND MASH")
   addCrates(c.kits.mash.name, c.kits.mash.template, CTLD_CARGO.Enum.FOB, c.mash.crates, c.mash.crateMass, "FARP AND MASH")
   addCrates(c.kits.outpost.name, c.kits.outpost.template, CTLD_CARGO.Enum.FOB, c.kits.outpost.crates, c.kits.outpost.mass, "SUPPORT AND SUPPLIES")
   addCrates(c.kits.uhRepair.name, c.kits.uhRepair.template, CTLD_CARGO.Enum.FOB, c.kits.uhRepair.crates, c.kits.uhRepair.mass, "FARP AND MASH")
@@ -4915,6 +5016,7 @@ function ctld.attachReturnCommand(inst, group, unit)
       local commands = {
         { "Show logistics zones", function() ctld.showLoadZones(group) end },
         { "Return crates to tent", function() ctld.returnCratesToTent(inst, group, unit) end },
+        { "Decommission FARP", function() ctld.decommissionFarpNearby(inst, group, ctld.liveUnit(group, unit) or unit) end },
       }
       for _, command in ipairs(commands) do
         local item = MENU_GROUP_COMMAND:New(group, command[1], parent, command[2])
@@ -5096,6 +5198,53 @@ function ctld.pilotPoint(group, unit)
     local coord = group:GetCoordinate()
     if coord and coord.GetVec2 then return coord:GetVec2() end
   end
+end
+
+function ctld.farpCargo(inst)
+  local wanted = CTD.config.kits.farp.name
+  for _, list in ipairs({ inst.Cargo_Crates, inst.Cargo_Statics }) do
+    for _, cargo in pairs(list or {}) do
+      local name = cargo.GetName and cargo:GetName() or cargo.Name
+      if name == wanted then return cargo end
+    end
+  end
+end
+
+-- Pack turns the pad, tent, and service pieces back into FARP crates. They are ordinary CTLD cargo.
+function ctld.decommissionFarpNearby(inst, group, unit)
+  local point = ctld.pilotPoint(group, unit)
+  if not point then
+    ctld.reply(group, "Cannot find the helicopter, so the FARP was left up.")
+    return false
+  end
+  local reach = CTD.config.farp.packRadius or 150
+  local farp = CTD.logistics.nearestPackableFarp(point, reach)
+  if not farp then
+    local lc = CTD.logistics.nearestLogisticsCenter(point, reach)
+    if lc then
+      ctld.reply(group, CTD.logistics.displayName(lc) .. " is a logistics center. It stays up.")
+    else
+      ctld.reply(group, string.format("No FARP within %d m. Land next to the tent and decommission again.", reach))
+    end
+    return false
+  end
+  local cargo = ctld.farpCargo(inst)
+  if not cargo or not inst._GetCrates then
+    ctld.reply(group, "FARP crates are not on the CTLD list, so " .. farp.name .. " was left up.")
+    return false
+  end
+  local count = CTD.logistics.farpCrateCount()
+  local placed = inst:_GetCrates(group, unit, cargo, count, false, true, true)
+  if placed ~= true then
+    ctld.reply(group, farp.name .. " is still up. The crate was not placed.")
+    return false
+  end
+  local packed = CTD.logistics.decommissionFarp(farp.name)
+  local label = packed and (packed.label or packed.name) or farp.name
+  ctld.reply(group, string.format(
+    "%s packed. %d FARP crate%s on the ground. Load it and build it somewhere else, or return it to a logistics center or a FARP tent.",
+    label, count, count == 1 and " is" or "s are"))
+  return true
 end
 
 function ctld.mashCargo(inst)
