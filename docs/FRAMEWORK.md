@@ -81,11 +81,13 @@ A FARP built during a session is spawned at once only on the next restart, when 
 
 ### CTLD
 
-`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `CTD_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_HMMWV_TOW` so the crate still appears. Built vehicles are moved behind the helicopter by `ctld.placeBehind`.
+`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `CTD_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_HMMWV_TOW` so the crate still appears. Built vehicles are moved behind the helicopter by `ctld.placeBehind`. A NASAMS piece is not moved that way. `placeBehind` respawns the group, and respawning a group that is still alive appends another copy of its units.
 
 `config.testVehicleCrates` is `1` while ground units are being tested. The real count stays on each vehicle. Set the override to `nil` to use those counts again. Logistics Centers and ships have unlimited crates. General supply is loaded only there. Its template is `CTD_TPL_BLUE_SUPPLY`, separate from the FARP kit. Build does not accept general supply, and it does not mark a FARP. Only the FARP Crate kit marks a FARP. After general supply is dropped at a FARP, park within 150 m of that FARP tent and use F10 > CTLD > **Return crates to tent** (also under Manage Crates). The check uses the tent, not the pad. Each general-supply crate adds 5 to that FARP. Those crates can then be drawn back out at the tent as ground-unit crates.
 
-Not in this build, and not to be assumed: an "all crates or one crate" menu, a flattened troop menu, or joining NASAMS and Roland pieces into one group.
+A NASAMS battery is one vehicle group. DCS does not connect a radar, a command post, and a launcher that sit in different groups. `world.planNasamsSites` clusters player-built NASAMS groups within `config.nasams.radius` (500 m). At launch, and again when a NASAMS piece is built, `ctld.rebuildNasams` removes the separate groups and spawns one group named `NASAMS SITE NN`. Each piece stays at the coordinates where it was built. The same type stacked within `config.nasams.stack` (20 m) is one vehicle, which is how a pile of copies collapses. A second launcher of that type farther away stays. A lone piece waits. The late-activated templates `CTD_TPL_BLUE_NASAMS_C2`, `CTD_TPL_BLUE_NASAMS_LNB`, `CTD_TPL_BLUE_NASAMS_LNC`, and `CTD_TPL_BLUE_NASAMS_RADAR` are not pulled into the site. Extra copies inside a template are removed. Roland and Hawk stay as their own groups. The new group is written by the normal world snapshot into `world.lua` and, on the next campaign-file write, into `td_syria_a.miz` or `td_syria_b.miz`. The old group names are already in `seen`, so that write drops them. `spawnSnapshot` runs only after those names are gone, so it cannot append units into them.
+
+Not in this build, and not to be assumed: an "all crates or one crate" menu, or a flattened troop menu.
 
 ### FARPs and logistics
 

@@ -369,6 +369,12 @@ function dcs.destroyUnit(unitName)
   if u and u:isExist() then u:destroy() end
 end
 
+function dcs.unitExists(unitName)
+  if type(unitName) ~= "string" or unitName == "" or not Unit or not Unit.getByName then return false end
+  local ok, u = pcall(Unit.getByName, unitName)
+  return ok and u ~= nil and u.isExist ~= nil and u:isExist()
+end
+
 function dcs.destroyWeapon(weapon)
   if weapon and weapon.isExist and weapon:isExist() then weapon:destroy() end
 end
@@ -662,7 +668,7 @@ function dcs.snapshotGround()
           x = p.x,
           y = p.z,
           heading = headingOf(u),
-          skill = "Average",
+          skill = (u:getTypeName() or ""):sub(1, 7) == "NASAMS_" and "Excellent" or "Average",
         }
       end
     end
@@ -760,7 +766,7 @@ function dcs.spawnSnapshot(obj)
     units[i] = {
       type = unit.type or obj.type or "Hummer",
       name = unit.name or obj.name,
-      skill = "Average",
+      skill = unit.skill or "Average",
       x = unit.x or obj.x or 0,
       y = unit.y or obj.y or 0,
       heading = unit.heading or obj.heading or 0,

@@ -95,6 +95,139 @@ function world.plan(saved, alive)
   return { spawn = spawn, destroy = destroy, adopt = adopt, refresh = refresh }
 end
 
+function world.isNasamsTemplate(name)
+  for _, tpl in ipairs((CTD.config.nasams or {}).templates or {}) do
+    if name == tpl then return true end
+  end
+  return false
+end
+
+function world.isNasamsUnit(unit)
+  local kind = unit and unit.type or ""
+  return type(kind) == "string" and kind:sub(1, 7) == "NASAMS_"
+end
+
+function world.isNasamsGroup(group)
+  if type(group) ~= "table" then return false end
+  if world.isNasamsTemplate(group.name) then return true end
+  if type(group.name) == "string" and group.name:find("NASAMS", 1, true) then return true end
+  for _, unit in ipairs(group.units or {}) do
+    if world.isNasamsUnit(unit) then return true end
+  end
+  return false
+end
+
+-- One of each type stays when copies sit on the same spot. A second launcher farther out stays.
+function world.collapseNasamsUnits(units, stack)
+  local kept = {}
+  for _, unit in ipairs(units or {}) do
+    local dup = false
+    if world.isNasamsUnit(unit) then
+      for _, have in ipairs(kept) do
+        if have.type == unit.type and util.distance(have, unit) <= stack then dup = true break end
+      end
+    end
+    if not dup then kept[#kept + 1] = unit end
+  end
+  return kept
+end
+
+-- Player-built NASAMS pieces within the site radius become one group. Templates are only thinned.
+function world.planNasamsSites(groups)
+  local cfg = CTD.config.nasams or {}
+  local radius = cfg.radius or 500
+  local stack = cfg.stack or 20
+  local destroyUnits, destroyGroups, spawn = {}, {}, {}
+  local player = {}
+  for _, group in ipairs(groups or {}) do
+    if world.isNasamsGroup(group) then
+      local collapsed = world.collapseNasamsUnits(group.units or {}, stack)
+      local keep = {}
+      for _, unit in ipairs(collapsed) do if unit.name then keep[unit.name] = true end end
+      if world.isNasamsTemplate(group.name) then
+        for _, unit in ipairs(group.units or {}) do
+          if unit.name and not keep[unit.name] then destroyUnits[#destroyUnits + 1] = unit.name end
+        end
+      else
+        player[#player + 1] = { group = group, units = collapsed, keep = keep }
+      end
+    end
+  end
+  local parent = {}
+  for i = 1, #player do parent[i] = i end
+  local function find(i)
+    while parent[i] ~= i do parent[i] = parent[parent[i]] i = parent[i] end
+    return i
+  end
+  for i = 1, #player do
+    for j = i + 1, #player do
+      if util.distance(player[i].group, player[j].group) <= radius then parent[find(i)] = find(j) end
+    end
+  end
+  local clusters = {}
+  for i = 1, #player do
+    local root = find(i)
+    clusters[root] = clusters[root] or {}
+    clusters[root][#clusters[root] + 1] = player[i]
+  end
+  local used = {}
+  for _, group in ipairs(groups or {}) do
+    local num = type(group.name) == "string" and group.name:match("^NASAMS SITE (%d+)$")
+    if num then used[tonumber(num)] = true end
+  end
+  local function nextSite()
+    local i = 1
+    while used[i] do i = i + 1 end
+    used[i] = true
+    return string.format("NASAMS SITE %02d", i)
+  end
+  local roots = {}
+  for root in pairs(clusters) do roots[#roots + 1] = root end
+  table.sort(roots)
+  for _, root in ipairs(roots) do
+    local members = clusters[root]
+    table.sort(members, function(a, b) return tostring(a.group.name) < tostring(b.group.name) end)
+    if #members == 1 then
+      local g = members[1].group
+      for _, unit in ipairs(g.units or {}) do
+        if unit.name and not members[1].keep[unit.name] then destroyUnits[#destroyUnits + 1] = unit.name end
+      end
+    else
+      -- A new name is added to the campaign file. Reusing a name would leave the old unit list in place.
+      local site = nextSite()
+      local units = {}
+      for _, member in ipairs(members) do
+        for _, unit in ipairs(member.units) do units[#units + 1] = unit end
+        destroyGroups[#destroyGroups + 1] = member.group.name
+      end
+      units = world.collapseNasamsUnits(units, stack)
+      if #units > 0 then
+        local spawned = {}
+        for i, unit in ipairs(units) do
+          spawned[i] = {
+            name = string.format("%s-%d", site, i),
+            type = unit.type,
+            x = unit.x, y = unit.y,
+            heading = unit.heading or 0,
+            skill = "Excellent",
+          }
+        end
+        spawn[#spawn + 1] = {
+          name = site,
+          kind = "vehicle",
+          coalition = members[1].group.coalition or "blue",
+          country = members[1].group.country or 2,
+          x = spawned[1].x, y = spawned[1].y, heading = spawned[1].heading,
+          units = spawned,
+        }
+      end
+    end
+  end
+  table.sort(destroyUnits)
+  table.sort(destroyGroups)
+  return { destroyUnits = destroyUnits, destroyGroups = destroyGroups, spawn = spawn }
+end
+
 -- What the hook needs to write every FARP into the mission file as a real pad with its own warehouse.
 function world.describeFarps(state)
   local farps = {}

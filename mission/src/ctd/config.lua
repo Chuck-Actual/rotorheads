@@ -182,6 +182,20 @@ CTD.config = {
     displayRadius = 6000,
   },
 
+  -- Pieces built within radius become one vehicle group, which is how DCS runs a NASAMS battery.
+  -- Same type stacked closer than `stack` meters is a duplicate and is removed.
+  -- The template names stay out of that group so CTLD can still spawn the next piece.
+  nasams = {
+    radius = 500,
+    stack = 20,
+    templates = {
+      "CTD_TPL_BLUE_NASAMS_C2",
+      "CTD_TPL_BLUE_NASAMS_LNB",
+      "CTD_TPL_BLUE_NASAMS_LNC",
+      "CTD_TPL_BLUE_NASAMS_RADAR",
+    },
+  },
+
   -- CTLD/MASH/CSAR load points that are not FARP zones: ship unit names from the Mission Editor.
   ships = {
     { unit = "Tarawa", length = 225, width = 32 },

@@ -262,6 +262,7 @@ function ctld.create()
   ctld.guardChinook(inst)
   ctld.installMenus(inst)
   inst:__Start(2)
+  ctld.rebuildNasams()
   -- Once the world snapshot exists it restores vehicles and crates itself. Loading CTLD's
   -- csv as well would build a second copy. The first run still reads the csv, so a Humvee
   -- saved only there can come back once and then join the snapshot.
@@ -269,6 +270,52 @@ function ctld.create()
     inst:__Load(10)
   end
   return inst
+end
+
+function ctld.isNasamsGroup(group)
+  if not group then return false end
+  local name = group.GetName and group:GetName() or ""
+  if CTD.world.isNasamsTemplate(name) or (type(name) == "string" and name:find("NASAMS", 1, true)) then return true end
+  local unit = group.GetUnit and group:GetUnit(1)
+  local typeName = unit and unit.GetTypeName and unit:GetTypeName() or ""
+  return type(typeName) == "string" and typeName:sub(1, 7) == "NASAMS_"
+end
+
+-- Thin stacked copies, then put nearby player-built pieces into one group. The spawn waits
+-- until the old groups are gone so coalition.addGroup cannot append into them.
+function ctld.rebuildNasams()
+  if not CTD.dcs.snapshotGround or not CTD.world.planNasamsSites then return end
+  local groups = {}
+  for _, obj in ipairs(CTD.dcs.snapshotGround() or {}) do
+    if obj.kind == "vehicle" then groups[#groups + 1] = obj end
+  end
+  local plan = CTD.world.planNasamsSites(groups)
+  for _, name in ipairs(plan.destroyUnits) do CTD.dcs.destroyUnit(name) end
+  for _, name in ipairs(plan.destroyGroups) do CTD.dcs.destroyNamed(name) end
+  if #plan.destroyUnits == 0 and #plan.destroyGroups == 0 and #plan.spawn == 0 then return end
+  if not CTD.after then return end
+  local function stillThere(names, exists)
+    for _, name in ipairs(names) do
+      if exists(name) then return true end
+    end
+    return false
+  end
+  local function finish(attempt)
+    CTD.after(1, function()
+      local groupsLeft = stillThere(plan.destroyGroups, CTD.dcs.objectExists)
+      local unitsLeft = CTD.dcs.unitExists and stillThere(plan.destroyUnits, CTD.dcs.unitExists)
+      if groupsLeft or unitsLeft then
+        if attempt < 5 then finish(attempt + 1)
+        else CTD.util.log("NASAMS site left for the next launch, a removed piece is still alive") end
+        return
+      end
+      for _, obj in ipairs(plan.spawn) do
+        if not CTD.dcs.objectExists(obj.name) then CTD.dcs.spawnSnapshot(obj) end
+      end
+      if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+    end)
+  end
+  finish(1)
 end
 
 -- Put a freshly built vehicle 10 m behind the tail, facing the same way as the helicopter.
@@ -668,6 +715,12 @@ function ctld.installHooks(inst)
       return
     end
     if not kit then
+      -- Respawn adds units into a group that is still alive. A NASAMS piece stays where CTLD
+      -- built it and is joined into one battery instead.
+      if ctld.isNasamsGroup(Vehicle) then
+        ctld.rebuildNasams()
+        return
+      end
       ctld.placeBehind(Vehicle, Unit)
       return
     end

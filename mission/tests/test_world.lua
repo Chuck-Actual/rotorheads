@@ -169,6 +169,88 @@ T.test("an old save copy falls back to putting units back from the save", functi
   T.ok(w.messages[#w.messages].text:find("older than the save"), "the host is told to use the newer file")
 end)
 
+local function nasams(name, typeName, x, y)
+  return { name = name, type = typeName, x = x, y = y, heading = 0 }
+end
+
+T.test("a stacked NASAMS group keeps one vehicle of each type", function()
+  T.fresh()
+  local units = {}
+  for i = 1, 99 do
+    units[i] = nasams("LN-" .. i, "NASAMS_LN_C", 1000, 2000)
+  end
+  units[#units + 1] = nasams("CP-1", "NASAMS_Command_Post", 1001, 2000)
+  units[#units + 1] = nasams("RD-1", "NASAMS_Radar_MPQ64F1", 1002, 2004)
+  local plan = CTD.world.planNasamsSites({
+    { name = "CTD_TPL_BLUE_NASAMS_LNC#001", kind = "vehicle", x = 1000, y = 2000, units = units },
+  })
+  T.eq(#plan.spawn, 0)
+  T.eq(#plan.destroyGroups, 0)
+  T.eq(#plan.destroyUnits, 98)
+end)
+
+T.test("NASAMS pieces within 500 m become one site and keep their positions", function()
+  T.fresh()
+  local plan = CTD.world.planNasamsSites({
+    { name = "CTD_TPL_BLUE_NASAMS_C2#001", x = 0, y = 0, units = { nasams("C2", "NASAMS_Command_Post", 0, 0) } },
+    { name = "CTD_TPL_BLUE_NASAMS_RADAR#001", x = 80, y = 0, units = { nasams("RD", "NASAMS_Radar_MPQ64F1", 80, 0) } },
+    { name = "CTD_TPL_BLUE_NASAMS_LNC#001", x = 40, y = 30, units = { nasams("LN", "NASAMS_LN_C", 40, 30) } },
+    { name = "Roland", x = 10, y = 10, units = { { name = "R", type = "Roland ADS", x = 10, y = 10 } } },
+  })
+  T.eq(#plan.spawn, 1)
+  T.eq(plan.spawn[1].name, "NASAMS SITE 01")
+  T.eq(#plan.spawn[1].units, 3)
+  T.eq(plan.spawn[1].units[1].skill, "Excellent")
+  T.eq(plan.spawn[1].units[2].x, 40)
+  T.eq(#plan.destroyGroups, 3)
+  T.eq(plan.destroyGroups[1], "CTD_TPL_BLUE_NASAMS_C2#001")
+end)
+
+T.test("a second launcher beside an existing NASAMS site gets a new site name", function()
+  T.fresh()
+  local plan = CTD.world.planNasamsSites({
+    {
+      name = "NASAMS SITE 01", x = 0, y = 0,
+      units = {
+        nasams("NASAMS SITE 01-1", "NASAMS_Command_Post", 0, 0),
+        nasams("NASAMS SITE 01-2", "NASAMS_Radar_MPQ64F1", 30, 0),
+      },
+    },
+    { name = "CTD_TPL_BLUE_NASAMS_LNB#004", x = 60, y = 10, units = { nasams("LN", "NASAMS_LN_B", 60, 10) } },
+  })
+  T.eq(plan.spawn[1].name, "NASAMS SITE 02")
+  T.eq(#plan.spawn[1].units, 3)
+  T.eq(#plan.destroyGroups, 2)
+end)
+
+T.test("NASAMS pieces more than 500 m apart stay separate", function()
+  T.fresh()
+  local plan = CTD.world.planNasamsSites({
+    { name = "CTD_TPL_BLUE_NASAMS_C2#001", x = 0, y = 0, units = { nasams("C2", "NASAMS_Command_Post", 0, 0) } },
+    { name = "CTD_TPL_BLUE_NASAMS_RADAR#001", x = 800, y = 0, units = { nasams("RD", "NASAMS_Radar_MPQ64F1", 800, 0) } },
+  })
+  T.eq(#plan.spawn, 0)
+  T.eq(#plan.destroyGroups, 0)
+  T.eq(#plan.destroyUnits, 0)
+end)
+
+T.test("a NASAMS template is thinned and is not merged into the player site", function()
+  T.fresh()
+  local plan = CTD.world.planNasamsSites({
+    {
+      name = "CTD_TPL_BLUE_NASAMS_LNC", x = 15, y = 15,
+      units = {
+        nasams("CTD_TPL_BLUE_NASAMS_LNC-1", "NASAMS_LN_C", 15, 15),
+        nasams("CTD_TPL_BLUE_NASAMS_LNC-2", "NASAMS_LN_C", 15, 15),
+      },
+    },
+    { name = "CTD_TPL_BLUE_NASAMS_C2#001", x = 0, y = 0, units = { nasams("C2", "NASAMS_Command_Post", 0, 0) } },
+  })
+  T.eq(#plan.spawn, 0)
+  T.eq(#plan.destroyGroups, 0)
+  T.eq(plan.destroyUnits[1], "CTD_TPL_BLUE_NASAMS_LNC-2")
+end)
+
 T.test("td_syria_start.miz has no marker, so missing units come back as before", function()
   local w = T.fresh()
   CTD.state.world = { baselineReady = true, baseline = {}, objects = { { name = "Built Humvee", kind = "vehicle", x = 5, y = 5 } } }

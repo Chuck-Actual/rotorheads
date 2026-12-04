@@ -392,6 +392,20 @@ CTD.config = {
     displayRadius = 6000,
   },
 
+  -- Pieces built within radius become one vehicle group, which is how DCS runs a NASAMS battery.
+  -- Same type stacked closer than `stack` meters is a duplicate and is removed.
+  -- The template names stay out of that group so CTLD can still spawn the next piece.
+  nasams = {
+    radius = 500,
+    stack = 20,
+    templates = {
+      "CTD_TPL_BLUE_NASAMS_C2",
+      "CTD_TPL_BLUE_NASAMS_LNB",
+      "CTD_TPL_BLUE_NASAMS_LNC",
+      "CTD_TPL_BLUE_NASAMS_RADAR",
+    },
+  },
+
   -- CTLD/MASH/CSAR load points that are not FARP zones: ship unit names from the Mission Editor.
   ships = {
     { unit = "Tarawa", length = 225, width = 32 },
@@ -1016,6 +1030,12 @@ function dcs.destroyUnit(unitName)
   if u and u:isExist() then u:destroy() end
 end
 
+function dcs.unitExists(unitName)
+  if type(unitName) ~= "string" or unitName == "" or not Unit or not Unit.getByName then return false end
+  local ok, u = pcall(Unit.getByName, unitName)
+  return ok and u ~= nil and u.isExist ~= nil and u:isExist()
+end
+
 function dcs.destroyWeapon(weapon)
   if weapon and weapon.isExist and weapon:isExist() then weapon:destroy() end
 end
@@ -1309,7 +1329,7 @@ function dcs.snapshotGround()
           x = p.x,
           y = p.z,
           heading = headingOf(u),
-          skill = "Average",
+          skill = (u:getTypeName() or ""):sub(1, 7) == "NASAMS_" and "Excellent" or "Average",
         }
       end
     end
@@ -1407,7 +1427,7 @@ function dcs.spawnSnapshot(obj)
     units[i] = {
       type = unit.type or obj.type or "Hummer",
       name = unit.name or obj.name,
-      skill = "Average",
+      skill = unit.skill or "Average",
       x = unit.x or obj.x or 0,
       y = unit.y or obj.y or 0,
       heading = unit.heading or obj.heading or 0,
@@ -1750,6 +1770,139 @@ function world.plan(saved, alive)
   table.sort(destroy)
   table.sort(adopt)
   return { spawn = spawn, destroy = destroy, adopt = adopt, refresh = refresh }
+end
+
+function world.isNasamsTemplate(name)
+  for _, tpl in ipairs((CTD.config.nasams or {}).templates or {}) do
+    if name == tpl then return true end
+  end
+  return false
+end
+
+function world.isNasamsUnit(unit)
+  local kind = unit and unit.type or ""
+  return type(kind) == "string" and kind:sub(1, 7) == "NASAMS_"
+end
+
+function world.isNasamsGroup(group)
+  if type(group) ~= "table" then return false end
+  if world.isNasamsTemplate(group.name) then return true end
+  if type(group.name) == "string" and group.name:find("NASAMS", 1, true) then return true end
+  for _, unit in ipairs(group.units or {}) do
+    if world.isNasamsUnit(unit) then return true end
+  end
+  return false
+end
+
+-- One of each type stays when copies sit on the same spot. A second launcher farther out stays.
+function world.collapseNasamsUnits(units, stack)
+  local kept = {}
+  for _, unit in ipairs(units or {}) do
+    local dup = false
+    if world.isNasamsUnit(unit) then
+      for _, have in ipairs(kept) do
+        if have.type == unit.type and util.distance(have, unit) <= stack then dup = true break end
+      end
+    end
+    if not dup then kept[#kept + 1] = unit end
+  end
+  return kept
+end
+
+-- Player-built NASAMS pieces within the site radius become one group. Templates are only thinned.
+function world.planNasamsSites(groups)
+  local cfg = CTD.config.nasams or {}
+  local radius = cfg.radius or 500
+  local stack = cfg.stack or 20
+  local destroyUnits, destroyGroups, spawn = {}, {}, {}
+  local player = {}
+  for _, group in ipairs(groups or {}) do
+    if world.isNasamsGroup(group) then
+      local collapsed = world.collapseNasamsUnits(group.units or {}, stack)
+      local keep = {}
+      for _, unit in ipairs(collapsed) do if unit.name then keep[unit.name] = true end end
+      if world.isNasamsTemplate(group.name) then
+        for _, unit in ipairs(group.units or {}) do
+          if unit.name and not keep[unit.name] then destroyUnits[#destroyUnits + 1] = unit.name end
+        end
+      else
+        player[#player + 1] = { group = group, units = collapsed, keep = keep }
+      end
+    end
+  end
+  local parent = {}
+  for i = 1, #player do parent[i] = i end
+  local function find(i)
+    while parent[i] ~= i do parent[i] = parent[parent[i]] i = parent[i] end
+    return i
+  end
+  for i = 1, #player do
+    for j = i + 1, #player do
+      if util.distance(player[i].group, player[j].group) <= radius then parent[find(i)] = find(j) end
+    end
+  end
+  local clusters = {}
+  for i = 1, #player do
+    local root = find(i)
+    clusters[root] = clusters[root] or {}
+    clusters[root][#clusters[root] + 1] = player[i]
+  end
+  local used = {}
+  for _, group in ipairs(groups or {}) do
+    local num = type(group.name) == "string" and group.name:match("^NASAMS SITE (%d+)$")
+    if num then used[tonumber(num)] = true end
+  end
+  local function nextSite()
+    local i = 1
+    while used[i] do i = i + 1 end
+    used[i] = true
+    return string.format("NASAMS SITE %02d", i)
+  end
+  local roots = {}
+  for root in pairs(clusters) do roots[#roots + 1] = root end
+  table.sort(roots)
+  for _, root in ipairs(roots) do
+    local members = clusters[root]
+    table.sort(members, function(a, b) return tostring(a.group.name) < tostring(b.group.name) end)
+    if #members == 1 then
+      local g = members[1].group
+      for _, unit in ipairs(g.units or {}) do
+        if unit.name and not members[1].keep[unit.name] then destroyUnits[#destroyUnits + 1] = unit.name end
+      end
+    else
+      -- A new name is added to the campaign file. Reusing a name would leave the old unit list in place.
+      local site = nextSite()
+      local units = {}
+      for _, member in ipairs(members) do
+        for _, unit in ipairs(member.units) do units[#units + 1] = unit end
+        destroyGroups[#destroyGroups + 1] = member.group.name
+      end
+      units = world.collapseNasamsUnits(units, stack)
+      if #units > 0 then
+        local spawned = {}
+        for i, unit in ipairs(units) do
+          spawned[i] = {
+            name = string.format("%s-%d", site, i),
+            type = unit.type,
+            x = unit.x, y = unit.y,
+            heading = unit.heading or 0,
+            skill = "Excellent",
+          }
+        end
+        spawn[#spawn + 1] = {
+          name = site,
+          kind = "vehicle",
+          coalition = members[1].group.coalition or "blue",
+          country = members[1].group.country or 2,
+          x = spawned[1].x, y = spawned[1].y, heading = spawned[1].heading,
+          units = spawned,
+        }
+      end
+    end
+  end
+  table.sort(destroyUnits)
+  table.sort(destroyGroups)
+  return { destroyUnits = destroyUnits, destroyGroups = destroyGroups, spawn = spawn }
 end
 
 -- What the hook needs to write every FARP into the mission file as a real pad with its own warehouse.
@@ -4516,6 +4669,7 @@ function ctld.create()
   ctld.guardChinook(inst)
   ctld.installMenus(inst)
   inst:__Start(2)
+  ctld.rebuildNasams()
   -- Once the world snapshot exists it restores vehicles and crates itself. Loading CTLD's
   -- csv as well would build a second copy. The first run still reads the csv, so a Humvee
   -- saved only there can come back once and then join the snapshot.
@@ -4523,6 +4677,52 @@ function ctld.create()
     inst:__Load(10)
   end
   return inst
+end
+
+function ctld.isNasamsGroup(group)
+  if not group then return false end
+  local name = group.GetName and group:GetName() or ""
+  if CTD.world.isNasamsTemplate(name) or (type(name) == "string" and name:find("NASAMS", 1, true)) then return true end
+  local unit = group.GetUnit and group:GetUnit(1)
+  local typeName = unit and unit.GetTypeName and unit:GetTypeName() or ""
+  return type(typeName) == "string" and typeName:sub(1, 7) == "NASAMS_"
+end
+
+-- Thin stacked copies, then put nearby player-built pieces into one group. The spawn waits
+-- until the old groups are gone so coalition.addGroup cannot append into them.
+function ctld.rebuildNasams()
+  if not CTD.dcs.snapshotGround or not CTD.world.planNasamsSites then return end
+  local groups = {}
+  for _, obj in ipairs(CTD.dcs.snapshotGround() or {}) do
+    if obj.kind == "vehicle" then groups[#groups + 1] = obj end
+  end
+  local plan = CTD.world.planNasamsSites(groups)
+  for _, name in ipairs(plan.destroyUnits) do CTD.dcs.destroyUnit(name) end
+  for _, name in ipairs(plan.destroyGroups) do CTD.dcs.destroyNamed(name) end
+  if #plan.destroyUnits == 0 and #plan.destroyGroups == 0 and #plan.spawn == 0 then return end
+  if not CTD.after then return end
+  local function stillThere(names, exists)
+    for _, name in ipairs(names) do
+      if exists(name) then return true end
+    end
+    return false
+  end
+  local function finish(attempt)
+    CTD.after(1, function()
+      local groupsLeft = stillThere(plan.destroyGroups, CTD.dcs.objectExists)
+      local unitsLeft = CTD.dcs.unitExists and stillThere(plan.destroyUnits, CTD.dcs.unitExists)
+      if groupsLeft or unitsLeft then
+        if attempt < 5 then finish(attempt + 1)
+        else CTD.util.log("NASAMS site left for the next launch, a removed piece is still alive") end
+        return
+      end
+      for _, obj in ipairs(plan.spawn) do
+        if not CTD.dcs.objectExists(obj.name) then CTD.dcs.spawnSnapshot(obj) end
+      end
+      if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+    end)
+  end
+  finish(1)
 end
 
 -- Put a freshly built vehicle 10 m behind the tail, facing the same way as the helicopter.
@@ -4922,6 +5122,12 @@ function ctld.installHooks(inst)
       return
     end
     if not kit then
+      -- Respawn adds units into a group that is still alive. A NASAMS piece stays where CTLD
+      -- built it and is joined into one battery instead.
+      if ctld.isNasamsGroup(Vehicle) then
+        ctld.rebuildNasams()
+        return
+      end
       ctld.placeBehind(Vehicle, Unit)
       return
     end
