@@ -2,7 +2,7 @@ RH = RH or {}
 
 local util = RH.util
 
--- MOOSE CSAR setup plus the Rotorheads extras: lives returned on rescue, MASH capacity of 30,
+-- MOOSE CSAR setup plus the campaign extras: lives returned on rescue, MASH capacity of 30,
 -- MASH -> airfield transport tasks, stranded-crew CSARs, the -extract marker, and a no-spawn
 -- block around FARPs and airfields so a crash on a pad does not leave a pilot on it.
 local csar = { instance = nil, manifests = {}, duty = {} }

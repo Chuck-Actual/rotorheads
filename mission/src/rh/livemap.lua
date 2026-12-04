@@ -2,7 +2,7 @@ RH = RH or {}
 
 local util = RH.util
 
--- Writes Saved Games\DCS\rotorheads\livemap.json for the live map web app.
+-- Writes Saved Games\DCS\thunderdome\livemap.json for the live map web app.
 -- Red units only appear once a blue unit has been near them, and spotted positions linger for 30 minutes
 -- so that resupply routes show up as trails, like on the original live map.
 local livemap = { sightings = {}, sightingTTL = 1800, spotRange = 6000 }

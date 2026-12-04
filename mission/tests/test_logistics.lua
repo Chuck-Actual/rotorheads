@@ -857,7 +857,7 @@ T.test("a save copy retires a built FARP whose pad was deleted in the editor", f
   T.ok(RH.state.farps["FARP Pinto"], "a marked FARP with no pad yet still spawns")
 end)
 
-T.test("RH Manual.miz never retires a FARP for a missing pad", function()
+T.test("CTD Syria Start.miz never retires a FARP for a missing pad", function()
   local w = T.fresh()
   RH.world.hostingSaveCopy = false
   RH.state.farps["FARP Mustang"] = { name = "FARP Mustang", label = "FARP Mustang", x = 0, y = 0, built = true, crates = 3 }

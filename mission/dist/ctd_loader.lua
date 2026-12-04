@@ -1,6 +1,6 @@
--- Loads the Rotorheads campaign two seconds after the mission starts.
--- The Mission Editor trigger only needs: dofile(lfs.writedir() .. [[Missions\Rotorheads\rh_loader.lua]])
--- Test overrides live here. Delete the RH_CONFIG_OVERRIDES block for full Rotorheads timings.
+-- Loads the Chuck's Thunderdome campaign two seconds after the mission starts.
+-- The Mission Editor trigger only needs: dofile(lfs.writedir() .. [[Missions\Thunderdome\ctd_loader.lua]])
+-- Test overrides live here. Delete the RH_CONFIG_OVERRIDES block for full campaign timings.
 RH_CONFIG_OVERRIDES = {
   outpost = { holdTimeMin = 60, holdTimeMax = 90 },
   factory = { reinforceInterval = 120, repairFlightInterval = 300 },
@@ -10,11 +10,11 @@ RH_CONFIG_OVERRIDES = {
 
 local function start()
   local ok, err = pcall(function()
-    dofile(lfs.writedir() .. [[Missions\Rotorheads\rotorheads.lua]])
+    dofile(lfs.writedir() .. [[Missions\Thunderdome\thunderdome.lua]])
   end)
   if not ok then
-    env.error("[RH] failed to start: " .. tostring(err))
-    trigger.action.outText("ROTORHEADS FAILED TO START: " .. tostring(err), 60)
+    env.error("[CTD] failed to start: " .. tostring(err))
+    trigger.action.outText("THUNDERDOME FAILED TO START: " .. tostring(err), 60)
   end
 end
 
@@ -23,7 +23,7 @@ local function waitForTimer()
   if timer and timer.scheduleFunction and timer.getTime then
     timer.scheduleFunction(start, nil, timer.getTime() + 2)
   else
-    env.error("[RH] timer unavailable, starting immediately")
+    env.error("[CTD] timer unavailable, starting immediately")
     start()
   end
 end

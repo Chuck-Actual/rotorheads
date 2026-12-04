@@ -6,7 +6,7 @@ RH.util = util
 util.NM = 1852
 
 function util.log(fmt, ...)
-  local msg = "[RH] " .. string.format(fmt, ...)
+  local msg = "[CTD] " .. string.format(fmt, ...)
   if env and env.info then
     env.info(msg)
   else

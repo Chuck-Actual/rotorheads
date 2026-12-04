@@ -169,7 +169,7 @@ T.test("an old save copy falls back to putting units back from the save", functi
   T.ok(w.messages[#w.messages].text:find("older than the save"), "the host is told to use the newer file")
 end)
 
-T.test("RH Manual.miz has no marker, so missing units come back as before", function()
+T.test("CTD Syria Start.miz has no marker, so missing units come back as before", function()
   local w = T.fresh()
   RH.state.world = { baselineReady = true, baseline = {}, objects = { { name = "Built Humvee", kind = "vehicle", x = 5, y = 5 } } }
   local spawned = {}

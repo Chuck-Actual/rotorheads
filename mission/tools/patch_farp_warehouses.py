@@ -5,7 +5,7 @@ DCS reads dynamic spawn and the unlimited checkboxes from the warehouses file
 inside the mission, keyed by the pad's unitId. A static named static1-4 is
 still a FARP. The campaign script cannot clear those checkboxes after launch.
 
-Usage: python3 tools/patch_farp_warehouses.py RH_Manual.miz
+Usage: python3 tools/patch_farp_warehouses.py CTD_Syria_Start.miz
 """
 
 import sys

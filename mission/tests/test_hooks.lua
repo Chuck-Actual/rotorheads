@@ -35,13 +35,13 @@ local function loadHook(files, mission)
     end
     return realOpen(path, mode)
   end
-  dofile("../server/Hooks/rh_hooks.lua")
+  dofile("../server/Hooks/ctd_hooks.lua")
   return hook, state
 end
 
 local DIR = "C:\\Saved\\Missions"
-local A, B = DIR .. "\\RH Campaign A.miz", DIR .. "\\RH Campaign B.miz"
-local MANUAL = DIR .. "\\RH Manual.miz"
+local A, B = DIR .. "\\CTD Syria A.miz", DIR .. "\\CTD Syria B.miz"
+local MANUAL = DIR .. "\\CTD Syria Start.miz"
 
 T.test("hosting campaign A writes B, and hosting B writes A", function()
   local hook = loadHook({ [A] = 100, [B] = 50 }, A)
@@ -49,7 +49,7 @@ T.test("hosting campaign A writes B, and hosting B writes A", function()
   T.eq(hook.slotTarget(B), A)
 end)
 
-T.test("hosting RH Manual.miz writes the older campaign slot", function()
+T.test("hosting CTD Syria Start.miz writes the older campaign slot", function()
   local hook = loadHook({ [MANUAL] = 1, [A] = 100, [B] = 50 }, MANUAL)
   T.eq(hook.slotTarget(MANUAL), B)
   hook = loadHook({ [MANUAL] = 1 }, MANUAL)
@@ -66,7 +66,7 @@ T.test("hosting the older campaign slot switches to the newer one before the cam
   T.eq(#state.toMission, 0, "nothing is saved from the old file")
 end)
 
-T.test("hosting the newest slot, or RH Manual.miz, does not switch", function()
+T.test("hosting the newest slot, or CTD Syria Start.miz, does not switch", function()
   local hook, state = loadHook({ [A] = 300, [B] = 200 }, A)
   hook.onSimulationStart()
   hook.onSimulationFrame()
@@ -78,7 +78,7 @@ T.test("hosting the newest slot, or RH Manual.miz, does not switch", function()
 end)
 
 T.test("a mission run from a temp copy still writes the campaign file into Saved Games Missions", function()
-  local temp = "C:\\Users\\Hill\\AppData\\Local\\Temp\\DCS\\RH Campaign A.miz"
+  local temp = "C:\\Users\\Hill\\AppData\\Local\\Temp\\DCS\\CTD Syria A.miz"
   local hook = loadHook({ [temp] = 100, [A] = 100, [B] = 200 }, temp)
   T.eq(hook.campaignDir(temp), DIR)
   T.eq(hook.slotTarget(temp, hook.campaignDir(temp)), B)
@@ -87,5 +87,5 @@ end)
 
 T.test("the hook leaves hook_status.txt so the host can see it loaded", function()
   local _, state = loadHook({}, MANUAL)
-  T.eq(state.writes and state.writes[1], "C:\\Saved\\Missions\\Rotorheads\\hook_status.txt")
+  T.eq(state.writes and state.writes[1], "C:\\Saved\\Missions\\Thunderdome\\hook_status.txt")
 end)

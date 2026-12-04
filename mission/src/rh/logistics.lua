@@ -230,7 +230,7 @@ function logistics.clearPads()
     end
   end
   if #removed > 0 and RH.dcs.message then
-    RH.dcs.message("all", string.format("ROTORHEADS: cleared %d crate(s) or vehicle(s) sitting on FARP landing spots so helicopters can spawn.", #removed), 20)
+    RH.dcs.message("all", string.format("THUNDERDOME: cleared %d crate(s) or vehicle(s) sitting on FARP landing spots so helicopters can spawn.", #removed), 20)
   end
   return removed
 end

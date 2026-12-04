@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  Installs the Rotorheads scripts into a DCS World game or dedicated server on this PC.
+  Installs the Chuck's Thunderdome scripts into a DCS World game or dedicated server on this PC.
 
 .DESCRIPTION
-  - Copies rotorheads.lua and downloads Moose_.lua into   <Saved Games>\Missions\Rotorheads\
+  - Copies thunderdome.lua and ctd_loader.lua, and downloads Moose_.lua, into <Saved Games>\Missions\Thunderdome\
   - Copies the server hook into                            <Saved Games>\Scripts\Hooks\
   - With -Desanitize, edits <DCS install>\Scripts\MissionScripting.lua so missions can save files
     (keeps a backup next to it). This needs an Administrator PowerShell when DCS is under Program Files.
@@ -86,21 +86,31 @@ function Find-DcsInstallDir {
 $saved = Find-SavedGamesDir
 Step "Saved Games folder: $saved"
 
-$missionDir = Join-Path $saved "Missions\Rotorheads"
+$missionDir = Join-Path $saved "Missions\Thunderdome"
 $hooksDir = Join-Path $saved "Scripts\Hooks"
 New-Item -ItemType Directory -Force -Path $missionDir, $hooksDir | Out-Null
 
-Step "Copying rotorheads.lua"
-Copy-Item -Force (Join-Path $repo "mission\dist\rotorheads.lua") (Join-Path $missionDir "rotorheads.lua")
-Ok (Join-Path $missionDir "rotorheads.lua")
+Step "Copying thunderdome.lua and ctd_loader.lua"
+Copy-Item -Force (Join-Path $repo "mission\dist\thunderdome.lua") (Join-Path $missionDir "thunderdome.lua")
+Copy-Item -Force (Join-Path $repo "mission\dist\ctd_loader.lua") (Join-Path $missionDir "ctd_loader.lua")
+Ok (Join-Path $missionDir "thunderdome.lua")
+Ok (Join-Path $missionDir "ctd_loader.lua")
 
 Step "Copying server hook"
-Copy-Item -Force (Join-Path $repo "server\Hooks\rh_hooks.lua") (Join-Path $hooksDir "rh_hooks.lua")
-Copy-Item -Force (Join-Path $repo "mission\src\rh\miz.lua") (Join-Path $hooksDir "rh_miz.lua")
+Copy-Item -Force (Join-Path $repo "server\Hooks\ctd_hooks.lua") (Join-Path $hooksDir "ctd_hooks.lua")
+Copy-Item -Force (Join-Path $repo "mission\src\rh\miz.lua") (Join-Path $hooksDir "ctd_miz.lua")
 Copy-Item -Force (Join-Path $repo "mission\src\rh\inflate.lua") (Join-Path $hooksDir "inflate.lua")
-Ok (Join-Path $hooksDir "rh_hooks.lua")
-Ok (Join-Path $hooksDir "rh_miz.lua")
+Ok (Join-Path $hooksDir "ctd_hooks.lua")
+Ok (Join-Path $hooksDir "ctd_miz.lua")
 Ok (Join-Path $hooksDir "inflate.lua")
+# The hook files from before the rename would run beside the new hook and write a second pair of campaign files.
+foreach ($old in @("rh_hooks.lua", "rh_miz.lua")) {
+  $oldPath = Join-Path $hooksDir $old
+  if (Test-Path $oldPath) {
+    Remove-Item -Force $oldPath
+    Ok "Removed old hook file $oldPath"
+  }
+}
 
 Step "Downloading MOOSE ($MooseVersion)"
 $moose = Join-Path $missionDir "Moose_.lua"
@@ -133,7 +143,7 @@ if ($ms) {
   $pattern = '(?m)^(\s*)(sanitizeModule\(''(os|io|lfs)''\))'
   if ($Desanitize) {
     if ($text -match $pattern) {
-      $backup = "$ms.rh-backup"
+      $backup = "$ms.ctd-backup"
       try {
         if (-not (Test-Path $backup)) { Copy-Item $ms $backup }
         $edited = [regex]::Replace($text, $pattern, '$1--$2')
@@ -162,6 +172,6 @@ if ($ms) {
 
 Write-Host ""
 Write-Host "Done. In the Mission Editor use these two DO SCRIPT actions (see docs\LOCAL_TESTING.md):" -ForegroundColor Cyan
-Write-Host '  dofile(lfs.writedir() .. [[Missions\Rotorheads\Moose_.lua]])'
-Write-Host '  dofile(lfs.writedir() .. [[Missions\Rotorheads\rotorheads.lua]])'
-Write-Host "Campaign saves go to: $(Join-Path $saved 'rotorheads')"
+Write-Host '  dofile(lfs.writedir() .. [[Missions\Thunderdome\Moose_.lua]])'
+Write-Host '  dofile(lfs.writedir() .. [[Missions\Thunderdome\ctd_loader.lua]])'
+Write-Host "Campaign saves go to: $(Join-Path $saved 'thunderdome')"

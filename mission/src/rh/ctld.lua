@@ -3,7 +3,7 @@ RH = RH or {}
 local util = RH.util
 
 -- MOOSE CTLD setup: troop transport, crates, sling loading, CH-47 dynamic cargo, repacking, persistence.
--- Rotorheads-specific rules (per-FARP crate stock, FARP/MASH/outpost construction, -wpzone) hook in here.
+-- Campaign-specific rules (per-FARP crate stock, FARP/MASH/outpost construction, -wpzone) hook in here.
 local ctld = { instance = nil, fatCows = {} }
 RH.ctld = ctld
 

@@ -191,9 +191,9 @@ local function manualWorld()
   }
 end
 
-T.test("a marked FARP goes into RH Manual.miz as a real pad with a limited dynamic-spawn warehouse", function()
+T.test("a marked FARP goes into CTD Syria Start.miz as a real pad with a limited dynamic-spawn warehouse", function()
   local miz = loadMiz()
-  local out, err = miz.exportBytes(readFile("RH_Manual.miz"), manualWorld())
+  local out, err = miz.exportBytes(readFile("CTD_Syria_Start.miz"), manualWorld())
   T.ok(out, err)
   local dir, names = unpack(out)
   T.ok(names["mission"] and names["warehouses"] and names["options"], "the main files are kept")
@@ -223,7 +223,7 @@ T.test("a marked FARP goes into RH Manual.miz as a real pad with a limited dynam
   T.eq(entry.jet_fuel.InitFuel, 2.5, "the saved 2500 kg shows as 2.5 tons in the editor")
   T.eq(entry.aircrafts.helicopters["CH-47Fbl1"].initialAmount, 999)
   T.eq(entry.aircrafts.planes["C-130J-30"], nil)
-  local srcDir = unpack(readFile("RH_Manual.miz"))
+  local srcDir = unpack(readFile("CTD_Syria_Start.miz"))
   local before = assert(miz.loadTable(readFile(srcDir .. "/warehouses"), "warehouses"))
   local editorPadId = staticsNamed(assert(miz.loadMission(readFile(srcDir .. "/mission"))))["static1-4#group"].units[1].unitId
   for id, old in pairs(before.warehouses) do
@@ -249,7 +249,7 @@ end)
 T.test("exporting the save copy again keeps one pad, one id, and one warehouse entry", function()
   local miz = loadMiz()
   local world = manualWorld()
-  local first = assert(miz.exportBytes(readFile("RH_Manual.miz"), world))
+  local first = assert(miz.exportBytes(readFile("CTD_Syria_Start.miz"), world))
   local dir1 = unpack(first)
   local m1 = assert(miz.loadMission(readFile(dir1 .. "/mission")))
   local padId = staticsNamed(m1)["FARP Pinto#group"].units[1].unitId
@@ -342,12 +342,12 @@ end)
 
 T.test("the export works in the DCS hook environment, which has no io.type, io.stderr, os.remove or os.rename", function()
   local saved = { iotype = io.type, stderr = io.stderr, remove = os.remove, rename = os.rename }
-  local dest = os.tmpname() .. " RH Campaign A.miz"
+  local dest = os.tmpname() .. " CTD Syria A.miz"
   local worldText = '{ savedAt = 1700000000, baseline = {}, seen = {}, objects = {}, farps = { { name = "FARP Pinto", x = 41000, y = 12000, pending = true } }, pads = { ["FARP Pinto"] = 0 }, airframes = 999, helicopters = { "UH-1H" } }'
   local ok, result, err = pcall(function()
     local miz = loadMiz()
     io.type, io.stderr, os.remove, os.rename = nil, nil, nil, nil
-    return miz.exportText("RH_Manual.miz", worldText, dest)
+    return miz.exportText("CTD_Syria_Start.miz", worldText, dest)
   end)
   io.type, io.stderr, os.remove, os.rename = saved.iotype, saved.stderr, saved.remove, saved.rename
   T.ok(ok, tostring(result))
@@ -357,7 +357,7 @@ T.test("the export works in the DCS hook environment, which has no io.type, io.s
   T.ok(readFile(dir .. "/mission"):find("FARP Pinto", 1, true), "the marked FARP is in it")
 end)
 
--- The field lists below are what the Mission Editor writes in RH_Manual.miz. A group missing them keeps the editor on its loading screen.
+-- The field lists below are what the Mission Editor writes in CTD_Syria_Start.miz. A group missing them keeps the editor on its loading screen.
 local EDITOR_FIELDS = {
   vehicleGroup = { "groupId", "hidden", "name", "route", "start_time", "task", "taskSelected", "tasks", "uncontrollable", "units", "visible", "x", "y" },
   vehicleUnit = { "coldAtStart", "heading", "name", "playerCanDrive", "skill", "type", "unitId", "x", "y" },
@@ -387,7 +387,7 @@ T.test("every group in the campaign file has the fields the Mission Editor needs
       units = { { name = "vehicle1-3", type = "Hummer", x = 41500, y = 9600 } } },
     { name = "Carrier", kind = "ship", coalition = "blue", country = 2, x = 0, y = 0, units = { { name = "Carrier-1", type = "LHA_Tarawa", x = 0, y = 0 } } },
   }
-  local out, err = miz.exportBytes(readFile("RH_Manual.miz"), world)
+  local out, err = miz.exportBytes(readFile("CTD_Syria_Start.miz"), world)
   T.ok(out, err)
   local dir = unpack(out)
   local mission = assert(miz.loadMission(readFile(dir .. "/mission")))

@@ -1,5 +1,5 @@
--- Rotorheads server hook. Copy to Saved Games\DCS.dcs_serverrelease\Scripts\Hooks\ (or Saved Games\DCS\Scripts\Hooks\).
--- Handles chat commands and the automatic restart cycle. Campaign logic lives in the mission (dist/rotorheads.lua).
+-- Chuck's Thunderdome server hook. Copy to Saved Games\DCS.dcs_serverrelease\Scripts\Hooks\ (or Saved Games\DCS\Scripts\Hooks\).
+-- Handles chat commands and the automatic restart cycle. Campaign logic lives in the mission (dist/thunderdome.lua).
 
 local RHHook = {
   restartHours = 5,
@@ -15,7 +15,7 @@ local RHHook = {
   lastEditorExport = 0,
 }
 
-local function log(msg) net.log("[RH hook] " .. msg) end
+local function log(msg) net.log("[CTD hook] " .. msg) end
 
 local function toMission(code)
   net.dostring_in("mission", string.format("a_do_script(%q)", code))
@@ -62,7 +62,7 @@ local function findSource()
     end
     add(running, name)
   end
-  -- The mission that is actually running wins, including RH_Editor.miz after a hand edit.
+  -- The mission that is actually running wins, including a renamed copy after a hand edit.
   for _, path in ipairs(running) do
     if lfs.attributes(path) then return path, tried end
   end
@@ -74,7 +74,7 @@ local function findSource()
     roots[#roots + 1] = home .. "\\Saved Games\\DCS.openbeta\\"
   end
   for _, root in ipairs(roots) do
-    for _, name in ipairs({ "RH Manual.miz", "RH Test.miz" }) do
+    for _, name in ipairs({ "CTD Syria Start.miz" }) do
       local path = root .. "Missions\\" .. name
       tried[#tried + 1] = path
       if lfs.attributes(path) then return path, tried end
@@ -85,7 +85,7 @@ end
 
 -- The save is written into one of two mission files. The one being hosted is locked, so each
 -- launch writes the other one, and the next launch hosts that.
-RHHook.slots = { "RH Campaign A.miz", "RH Campaign B.miz" }
+RHHook.slots = { "CTD Syria A.miz", "CTD Syria B.miz" }
 
 local function splitPath(path)
   local dir, file = tostring(path or ""):match("^(.*)[/\\]([^/\\]+)$")
@@ -118,7 +118,7 @@ function RHHook.slotTarget(source, dir)
   if not dir then return nil end
   local running = slotIndex(source)
   if running then return dir .. "\\" .. RHHook.slots[3 - running] end
-  -- Hosting RH Manual.miz or another file: overwrite the older slot, so the newer one stays as a backup.
+  -- Hosting CTD Syria Start.miz or another file: overwrite the older slot, so the newer one stays as a backup.
   local a, b = dir .. "\\" .. RHHook.slots[1], dir .. "\\" .. RHHook.slots[2]
   local ma, mb = modified(a), modified(b)
   if ma and mb and mb < ma then return b end
@@ -142,15 +142,15 @@ local function loadPacker()
   local home = os.getenv("USERPROFILE") or ""
   local bases = { withSlash(lfs.writedir()) .. "Scripts\\Hooks\\" }
   if home ~= "" then bases[#bases + 1] = home .. "\\Saved Games\\DCS\\Scripts\\Hooks\\" end
-  -- The installer can replace rh_miz.lua and inflate.lua while DCS runs. A changed file is loaded again.
-  local stamp = tostring(modified(bases[1] .. "inflate.lua")) .. ":" .. tostring(modified(bases[1] .. "rh_miz.lua"))
+  -- The installer can replace ctd_miz.lua and inflate.lua while DCS runs. A changed file is loaded again.
+  local stamp = tostring(modified(bases[1] .. "inflate.lua")) .. ":" .. tostring(modified(bases[1] .. "ctd_miz.lua"))
   if RHHook.packer and RHHook.packerStamp == stamp then return RHHook.packer end
   RHHook.packer = nil
   RHHook.packerStamp = stamp
   local errors = {}
   for _, base in ipairs(bases) do
     local inflatePath = base .. "inflate.lua"
-    local mizPath = base .. "rh_miz.lua"
+    local mizPath = base .. "ctd_miz.lua"
     if lfs.attributes(inflatePath) and lfs.attributes(mizPath) then
       local okI, inflateOrErr = pcall(dofile, inflatePath)
       if not okI then
@@ -164,7 +164,7 @@ local function loadPacker()
           RHHook.packer = mizOrErr
           return mizOrErr
         else
-          errors[#errors + 1] = "rh_miz.lua did not return the packer"
+          errors[#errors + 1] = "ctd_miz.lua did not return the packer"
         end
       end
     else
@@ -180,12 +180,12 @@ local function notePaths(source)
     if path and path ~= "" then paths[#paths + 1] = path end
   end
   local home = os.getenv("USERPROFILE") or ""
-  if home ~= "" then add(home .. "\\Saved Games\\DCS\\Missions\\Rotorheads\\last_export.txt") end
-  add(withSlash(lfs.writedir()) .. "Missions\\Rotorheads\\last_export.txt")
-  add(withSlash(lfs.writedir()) .. "rotorheads\\last_export.txt")
+  if home ~= "" then add(home .. "\\Saved Games\\DCS\\Missions\\Thunderdome\\last_export.txt") end
+  add(withSlash(lfs.writedir()) .. "Missions\\Thunderdome\\last_export.txt")
+  add(withSlash(lfs.writedir()) .. "thunderdome\\last_export.txt")
   if source then
     local dir = source:match("^(.*)[/\\][^/\\]+$")
-    if dir then add(dir .. "\\Rotorheads\\last_export.txt") end
+    if dir then add(dir .. "\\Thunderdome\\last_export.txt") end
   end
   return paths
 end
@@ -201,11 +201,11 @@ end
 
 local function worldFilePaths()
   local home = os.getenv("USERPROFILE") or ""
-  local paths = { withSlash(lfs.writedir()) .. "rotorheads\\world.lua" }
+  local paths = { withSlash(lfs.writedir()) .. "thunderdome\\world.lua" }
   if home ~= "" then
-    paths[#paths + 1] = home .. "\\Saved Games\\DCS\\rotorheads\\world.lua"
-    paths[#paths + 1] = home .. "\\Saved Games\\DCS.dcs_serverrelease\\rotorheads\\world.lua"
-    paths[#paths + 1] = home .. "\\Saved Games\\DCS.openbeta\\rotorheads\\world.lua"
+    paths[#paths + 1] = home .. "\\Saved Games\\DCS\\thunderdome\\world.lua"
+    paths[#paths + 1] = home .. "\\Saved Games\\DCS.dcs_serverrelease\\thunderdome\\world.lua"
+    paths[#paths + 1] = home .. "\\Saved Games\\DCS.openbeta\\thunderdome\\world.lua"
   end
   return paths
 end
@@ -290,7 +290,7 @@ local function exportEditor()
     writeNote(source, "Editor mission was not built.\r\nThe 4444-line mission script is loaded. The yellow line in chat is the block: DCS is not letting the mission write files, so there is no unit save to put into a mission.\r\n" .. access .. "\r\nLooked for the unit save at:\r\n" .. looked)
     if not RHHook.toldFail then
       RHHook.toldFail = true
-      net.send_chat("Rotorheads cannot save yet. DCS is blocking mission files. Quit DCS after this flight and see last_export.txt.", true)
+      net.send_chat("Thunderdome cannot save yet. DCS is blocking mission files. Quit DCS after this flight and see last_export.txt.", true)
     end
     return
   end
@@ -299,7 +299,7 @@ local function exportEditor()
     return
   end
   if not source then
-    writeNote(nil, "Campaign mission was not built.\r\nRH Manual.miz was not found.\r\nLooked in " .. table.concat(tried, "\r\n"))
+    writeNote(nil, "Campaign mission was not built.\r\nCTD Syria Start.miz was not found.\r\nLooked in " .. table.concat(tried, "\r\n"))
     return
   end
   local packer, packerErr = loadPacker()
@@ -317,13 +317,13 @@ local function exportEditor()
       .. "\r\nTo change the war, stop the server, open " .. destName .. " in the Mission Editor, save it under the same name, and host it.")
     if not RHHook.told then
       RHHook.told = true
-      net.send_chat("Rotorheads saved " .. destName .. ". The next restart hosts it. Stop the server before opening it in the Mission Editor.", true)
+      net.send_chat("Thunderdome saved " .. destName .. ". The next restart hosts it. Stop the server before opening it in the Mission Editor.", true)
     end
   else
     writeNote(source, "Editor mission failed.\r\n" .. tostring(err) .. "\r\nSource " .. source .. "\r\nDestination " .. dest)
     if not RHHook.toldFail then
       RHHook.toldFail = true
-      net.send_chat("Rotorheads could not write the editor mission. See Missions\\Rotorheads\\last_export.txt.", true)
+      net.send_chat("Thunderdome could not write the editor mission. See Missions\\Thunderdome\\last_export.txt.", true)
     end
   end
 end
@@ -458,8 +458,8 @@ end
 -- Proof the hook is running. If this file's time is older than the last DCS start, DCS did not load the hook.
 function RHHook.writeStatus(line)
   if not lfs.writedir then return end
-  local path = withSlash(lfs.writedir()) .. "Missions\\Rotorheads\\hook_status.txt"
-  local text = "Rotorheads hook " .. RHHook.version .. " loaded " .. RHHook.loadedAt
+  local path = withSlash(lfs.writedir()) .. "Missions\\Thunderdome\\hook_status.txt"
+  local text = "Thunderdome hook " .. RHHook.version .. " loaded " .. RHHook.loadedAt
     .. "\r\nSaved Games folder: " .. tostring(lfs.writedir())
     .. "\r\nGame folder: " .. tostring(lfs.currentdir and lfs.currentdir())
   if line then text = text .. "\r\n" .. os.date("%Y-%m-%d %H:%M:%S") .. " " .. line end

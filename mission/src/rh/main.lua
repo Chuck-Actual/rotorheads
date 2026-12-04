@@ -2,7 +2,7 @@ RH = RH or {}
 
 local util = RH.util
 
--- Chat commands arrive from the server hook (server/Hooks/rh_hooks.lua) via net.dostring_in.
+-- Chat commands arrive from the server hook (server/Hooks/ctd_hooks.lua) via net.dostring_in.
 local chat = {}
 RH.chat = chat
 
@@ -31,7 +31,7 @@ function chat.handle(playerName, text)
     RH.dcs.message("blue", RH.logistics.mashStatus(from), 15)
   elseif cmd == "-save" then
     RH.persistence.save()
-    RH.dcs.message("all", "Campaign saved. The server writes RH Campaign A.miz or B.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
+    RH.dcs.message("all", "Campaign saved. The server writes CTD Syria A.miz or B.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
   end
 end
 
@@ -49,10 +49,10 @@ function RH.start()
   if math.randomseed then math.randomseed(RH.dcs.wallclock()) end
   if not RH.dcs.filesEnabled() then
     util.log("io/lfs/os are sanitized: running WITHOUT saving. Edit Scripts\\MissionScripting.lua (see README).")
-    RH.dcs.message("all", "ROTORHEADS WARNING: MissionScripting.lua is not desanitized, so the campaign will NOT be saved. See README step 1.", 60)
+    RH.dcs.message("all", "THUNDERDOME WARNING: MissionScripting.lua is not desanitized, so the campaign will NOT be saved. See README step 1.", 60)
   end
   RH.persistence.load()
-  -- The disk save in Saved Games\DCS\rotorheads is the only resume path. A DCS Save Mission
+  -- The disk save in Saved Games\DCS\thunderdome is the only resume path. A DCS Save Mission
   -- also stores a copy inside the miz, and loading that copy put editor-deleted units back.
   if RH.world and RH.world.installOfficialSave then RH.world.installOfficialSave() end
   if RH.world and RH.world.restore then RH.world.restore() end

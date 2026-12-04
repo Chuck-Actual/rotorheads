@@ -3,7 +3,7 @@ RH = RH or {}
 local util = RH.util
 
 -- Snapshot of every ground group, ship, and static. The server hook writes it into
--- RH Campaign A.miz or B.miz, the file the next launch hosts and the Mission Editor opens.
+-- CTD Syria A.miz or B.miz, the file the next launch hosts and the Mission Editor opens.
 local world = {}
 RH.world = world
 
@@ -205,7 +205,7 @@ function world.installOfficialSave()
     util.log("DCS Save Mission persistence is not in this build")
     return
   end
-  dcsWorld.setPersistenceHandler("Rotorheads", function()
+  dcsWorld.setPersistenceHandler("Thunderdome", function()
     return { campaign = RH.state }
   end)
   util.log("campaign will be stored inside a DCS Save Mission file")
@@ -215,7 +215,7 @@ function world.readOfficialSave()
   if RH.state.world and RH.state.world.baselineReady then return false end
   local dcsWorld = _G.world
   if type(dcsWorld) ~= "table" or type(dcsWorld.getPersistenceData) ~= "function" then return false end
-  local ok, data = pcall(dcsWorld.getPersistenceData, "Rotorheads")
+  local ok, data = pcall(dcsWorld.getPersistenceData, "Thunderdome")
   if not ok or type(data) ~= "table" or type(data.campaign) ~= "table" then return false end
   for k, v in pairs(data.campaign) do RH.state[k] = v end
   util.log("loaded the campaign stored in this mission's DCS save")
@@ -235,7 +235,7 @@ function world.restore()
   if world.hostingSaveCopy and world.saveCopyIsStale(saved) then
     world.hostingSaveCopy = false
     util.log("world restore: the hosted save copy is older than the campaign save, so missing units are put back")
-    RH.dcs.message("all", "ROTORHEADS: this campaign file is older than the save. Host the newer RH Campaign file. Missing units were put back from the save.", 60)
+    RH.dcs.message("all", "THUNDERDOME: this campaign file is older than the save. Host the newer CTD Syria A or B file. Missing units were put back from the save.", 60)
   end
   local plan
   if world.hostingSaveCopy then

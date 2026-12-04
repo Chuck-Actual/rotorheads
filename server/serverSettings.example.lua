@@ -1,7 +1,7 @@
--- Example Saved Games\DCS.dcs_serverrelease\Config\serverSettings.lua for a private Rotorheads-style server.
+-- Example Saved Games\DCS.dcs_serverrelease\Config\serverSettings.lua for the Chuck's Thunderdome server.
 -- Copy it into place and change the name, password and mission path.
 cfg = {
-  ["name"] = "My Private Rotorheads",
+  ["name"] = "Chuck's Thunderdome",
   ["description"] = "Private helicopter campaign. SRS: 250.000 AM (traffic / UH), 30.000 FM (tactical).",
   ["password"] = "change-me",
   ["port"] = 10308,
@@ -10,7 +10,7 @@ cfg = {
   ["listShuffle"] = false,
   ["listLoop"] = true,
   ["missionList"] = {
-    [1] = "C:\\Users\\YOU\\Saved Games\\DCS.dcs_serverrelease\\Missions\\Rotorheads_Syria.miz",
+    [1] = "C:\\Users\\YOU\\Saved Games\\DCS.dcs_serverrelease\\Missions\\CTD Syria A.miz",
   },
   ["listStartIndex"] = 1,
   ["require_pure_textures"] = false,

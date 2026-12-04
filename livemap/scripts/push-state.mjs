@@ -2,7 +2,7 @@
 // Runs on the DCS server machine. Watches livemap.json and pushes it to a hosted live map.
 //
 //   LIVEMAP_URL=https://your-map.example.com LIVEMAP_INGEST_TOKEN=... \
-//   node push-state.mjs "C:\Users\YOU\Saved Games\DCS.dcs_serverrelease\rotorheads\livemap.json"
+//   node push-state.mjs "C:\Users\YOU\Saved Games\DCS.dcs_serverrelease\thunderdome\livemap.json"
 
 import { readFile, stat } from "node:fs/promises";
 

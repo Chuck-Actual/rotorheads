@@ -1,16 +1,16 @@
 RH = RH or {}
 
--- Every tunable number in the campaign lives here. Values follow the Rotorheads wiki where it gives one.
+-- Every tunable number in the campaign lives here. Values are the campaign defaults.
 RH.config = {
-  campaignName = "Rotorheads Private",
+  campaignName = "Chuck's Thunderdome",
 
   -- Folder under Saved Games\DCS\ that holds save files and the live map export.
-  saveFolder = "rotorheads",
+  saveFolder = "thunderdome",
   -- Ground units, statics, FARPs, and warehouses are written this often, and again on exit.
   saveInterval = 30,
   liveMapInterval = 30,
 
-  -- Must match the restart interval in server/Hooks/rh_hooks.lua.
+  -- Must match the restart interval in server/Hooks/ctd_hooks.lua.
   restartHours = 5,
 
   -- Mission Editor naming conventions. See docs/MISSION_EDITOR.md.
@@ -298,7 +298,7 @@ RH.config = {
   },
 }
 
--- Optional overrides: define RH_CONFIG_OVERRIDES in a DO SCRIPT trigger that runs before rotorheads.lua.
+-- Optional overrides: define RH_CONFIG_OVERRIDES in a DO SCRIPT trigger that runs before thunderdome.lua.
 local function merge(into, from)
   for k, v in pairs(from) do
     if type(v) == "table" and type(into[k]) == "table" and #v == 0 then
