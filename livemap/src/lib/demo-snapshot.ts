@@ -54,7 +54,7 @@ export function demoSnapshot(nowMs = Date.now()): Snapshot {
   );
 
   return {
-    campaign: "Rotorheads Private",
+    campaign: "Chuck's Thunderdome",
     theatre: "Syria",
     generatedAt: Math.floor(t),
     missionTime,

@@ -4,22 +4,22 @@ The scripts find everything by name, so the mission file only needs objects plac
 Nothing has to be scripted by hand. Start with one factory, one outpost, two areas of operation and one FARP,
 check it works, then grow the map.
 
-This page builds the starting mission (`RH Manual.miz`). Once the war is running, the server hook writes it
-into `RH Campaign A.miz` or `RH Campaign B.miz` beside the mission (see [LOCAL_TESTING.md](LOCAL_TESTING.md)).
+This page builds the starting mission (`CTD Syria Start.miz`). Once the war is running, the server hook writes it
+into `CTD Syria A.miz` or `CTD Syria B.miz` beside the mission (see [LOCAL_TESTING.md](LOCAL_TESTING.md)).
 Open the newest one to inspect, add, move, or delete units and FARPs, save it under the same name, and host it.
 Leave the hidden trigger zone `RH_SAVE_COPY` in place: it tells the campaign that the file is a save.
 
-The examples use the **Syria** map (Latakia → Aleppo front, as on Rotorheads), but any map works.
+The examples use the **Syria** map (Latakia → Aleppo front), but any map works.
 
 ## 1. Load the scripts
 
 Run `tools\windows\install.ps1` first (see [LOCAL_TESTING.md](LOCAL_TESTING.md)). It puts `Moose_.lua` and
-`rotorheads.lua` in `Saved Games\DCS\Missions\Rotorheads\`. Then create two triggers that load them from disk:
+`thunderdome.lua` in `Saved Games\DCS\Missions\Thunderdome\`. Then create two triggers that load them from disk:
 
 | Trigger | Type | Condition | Action |
 | --- | --- | --- | --- |
-| `Load MOOSE` | MISSION START | (none) | DO SCRIPT → `dofile(lfs.writedir() .. [[Missions\Rotorheads\Moose_.lua]])` |
-| `Load Rotorheads` | ONCE | TIME MORE (2) | DO SCRIPT → `dofile(lfs.writedir() .. [[Missions\Rotorheads\rotorheads.lua]])` |
+| `Load MOOSE` | MISSION START | (none) | DO SCRIPT → `dofile(lfs.writedir() .. [[Missions\Thunderdome\Moose_.lua]])` |
+| `Load Chuck's Thunderdome` | ONCE | TIME MORE (2) | DO SCRIPT → `dofile(lfs.writedir() .. [[Missions\Thunderdome\thunderdome.lua]])` |
 
 To change settings without rebuilding, put `RH_CONFIG_OVERRIDES = { ... }` above the `dofile` line in the second
 trigger (any key from `mission/src/rh/config.lua`).
@@ -107,7 +107,7 @@ Other:
 
 ## 4. Player slots
 
-Rotorheads uses **dynamic slots**. On each FARP / airfield you want players to spawn at, open the warehouse
+The campaign uses **dynamic slots**. On each FARP / airfield you want players to spawn at, open the warehouse
 settings, enable *Dynamic Spawn*, and allow the airframes you want (UH-1H, UH-60L, Mi-8, CH-47F, AH-64D, Ka-50,
 Mi-24P, OH-58D, Gazelle, C-130J…). FARPs built in-game are written into the campaign file as pads with dynamic slots enabled.
 
@@ -120,5 +120,5 @@ Add the ships as normal ship groups. If you name the units `Tarawa` and `Theodor
 
 ## 5. Radios
 
-Rotorheads conventions: **250.000 MHz AM** for traffic and UH coordination, **30.000 MHz FM** for tactical
+Radio conventions: **250.000 MHz AM** for traffic and UH coordination, **30.000 MHz FM** for tactical
 (rifle calls, AH coordination). Preset them in the slots where the module supports it.

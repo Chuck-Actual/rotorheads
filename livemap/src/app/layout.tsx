@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rotorheads Live Map",
-  description: "Live front line, threats, FARPs and CSAR for a private Rotorheads-style DCS World helicopter campaign.",
+  title: "Chuck's Thunderdome Live Map",
+  description: "Live front line, threats, FARPs and CSAR for Chuck's Thunderdome, a private DCS World helicopter campaign.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

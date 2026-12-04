@@ -1,6 +1,6 @@
-# Rotorheads Live Map
+# Chuck's Thunderdome Live Map
 
-Web map for the private Rotorheads-style DCS campaign in this repo. See the [root README](../README.md) for the full setup.
+Web map for the Chuck's Thunderdome DCS campaign in this repo. See the [root README](../README.md) for the full setup.
 
 ```bash
 npm install

@@ -9,12 +9,12 @@ Players spawn with **dynamic slots** at blue airfields and FARPs, so there are n
 
 | Folder | What is in it |
 | --- | --- |
-| `C:\Rotorheads\` | Your copy of this project. Any folder works; the steps below assume this one. |
-| `%USERPROFILE%\Saved Games\DCS\Missions\Rotorheads\` | `rotorheads.lua` and `Moose_.lua` (copied by the install script). Save your `.miz` here too. |
-| `%USERPROFILE%\Saved Games\DCS\Scripts\Hooks\rh_hooks.lua` | The server hook (chat commands, restart timer). Copied by the install script. |
-| `%USERPROFILE%\Saved Games\DCS\rotorheads\` | Campaign saves (`campaign.lua`, `world.lua`, `ctld.csv`, `csar.csv`) and `livemap.json`. **Delete it to start a fresh war.** |
-| `%USERPROFILE%\Saved Games\DCS\Missions\RH Campaign A.miz` and `RH Campaign B.miz` | The war written back into a mission: units, statics, and every FARP as a real pad with its warehouse. Host the newest one. Open it in the Mission Editor to change the war. |
-| `%USERPROFILE%\Saved Games\DCS\Logs\dcs.log` | The log. Every campaign line starts with `[RH]`. |
+| `C:\Thunderdome\` | Your copy of this project. Any folder works; the steps below assume this one. |
+| `%USERPROFILE%\Saved Games\DCS\Missions\Thunderdome\` | `thunderdome.lua` and `Moose_.lua` (copied by the install script). Save your `.miz` here too. |
+| `%USERPROFILE%\Saved Games\DCS\Scripts\Hooks\ctd_hooks.lua` | The server hook (chat commands, restart timer). Copied by the install script. |
+| `%USERPROFILE%\Saved Games\DCS\thunderdome\` | Campaign saves (`campaign.lua`, `world.lua`, `ctld.csv`, `csar.csv`) and `livemap.json`. **Delete it to start a fresh war.** |
+| `%USERPROFILE%\Saved Games\DCS\Missions\CTD Syria A.miz` and `CTD Syria B.miz` | The war written back into a mission: units, statics, and every FARP as a real pad with its warehouse. Host the newest one. Open it in the Mission Editor to change the war. |
+| `%USERPROFILE%\Saved Games\DCS\Logs\dcs.log` | The log. Every campaign line starts with `[CTD]`. |
 | `<DCS install>\Scripts\MissionScripting.lua` | Must be edited so the campaign can save (the install script does it). |
 
 If your Saved Games folder is `DCS.openbeta`, the script finds that instead.
@@ -23,10 +23,10 @@ If your Saved Games folder is `DCS.openbeta`, the script finds that instead.
 
 1. Create a repository for this project from the agent view, then on your PC open PowerShell and run:
    ```powershell
-   git clone <your repo URL> C:\Rotorheads
+   git clone <your repo URL> C:\Thunderdome
    ```
    No Git? Install [Git for Windows](https://git-scm.com/download/win), or use **Code → Download ZIP** on the
-   repository page and extract it so that `C:\Rotorheads\README.md` exists.
+   repository page and extract it so that `C:\Thunderdome\README.md` exists.
 
 ## Step 2: Run the install script
 
@@ -34,7 +34,7 @@ If your Saved Games folder is `DCS.openbeta`, the script finds that instead.
    (needed to edit `MissionScripting.lua` under Program Files).
 2. Run:
    ```powershell
-   cd C:\Rotorheads
+   cd C:\Thunderdome
    powershell -ExecutionPolicy Bypass -File tools\windows\install.ps1 -Desanitize
    ```
 3. It prints every file it copied. All lines should be green. Yellow lines say what to fix: usually
@@ -95,9 +95,9 @@ Anything the scripts need but you have not placed is skipped with a line in `dcs
 
 1. **Triggers** panel → **New** → type **MISSION START**, name `Load MOOSE`. Action **DO SCRIPT**, text:
    ```lua
-   dofile(lfs.writedir() .. [[Missions\Rotorheads\Moose_.lua]])
+   dofile(lfs.writedir() .. [[Missions\Thunderdome\Moose_.lua]])
    ```
-2. **New** → type **ONCE**, name `Load Rotorheads`. Condition **TIME MORE** `2`. Action **DO SCRIPT**, text:
+2. **New** → type **ONCE**, name `Load Chuck's Thunderdome`. Condition **TIME MORE** `2`. Action **DO SCRIPT**, text:
    ```lua
    RH_CONFIG_OVERRIDES = {
      outpost = { holdTimeMin = 60, holdTimeMax = 90 },
@@ -105,15 +105,15 @@ Anything the scripts need but you have not placed is skipped with a line in `dcs
      redAir = { areaCooldown = 120, fighterCooldown = 120 },
      lives = { restoreAfter = 600 },
    }
-   dofile(lfs.writedir() .. [[Missions\Rotorheads\rotorheads.lua]])
+   dofile(lfs.writedir() .. [[Missions\Thunderdome\thunderdome.lua]])
    ```
    The overrides shorten the timers so you can see things happen during a test. Delete that block later for
-   the real Rotorheads timings.
+   the full campaign timings.
 
 Loading with `dofile` means the mission always uses the latest script on disk: after an update you only
 re-run the install script and restart the mission. No need to re-open the Mission Editor.
 
-Save as `Saved Games\DCS\Missions\Rotorheads\RH_Test.miz`.
+Save as `Saved Games\DCS\Missions\CTD Syria Start.miz`.
 
 ## Step 4: Launch it as a local multiplayer server
 
@@ -121,7 +121,7 @@ Host from your game rather than single player. Dynamic slots, chat commands and 
 like the real server that way.
 
 1. Main menu → **Multiplayer** → **New Server**.
-2. Add `RH_Test.miz`, set a password so it stays private, untick **Public**, and **Start**.
+2. Add `CTD Syria Start.miz`, set a password so it stays private, untick **Public**, and **Start**.
 3. In the slot list pick a dynamic slot at Bassel Al-Assad, e.g. a **UH-1H**.
 
 ## Step 5: Check it works
@@ -130,8 +130,8 @@ Do these in order. Stop at the first one that fails and send me what happened (s
 
 | # | Do this | You should see |
 | --- | --- | --- |
-| 1 | Wait ~5 s after the mission starts | On-screen: *"Rotorheads Private is live. Type -lives…"*. If you also see a *WARNING… not desanitized* message, re-run step 2 as Administrator. |
-| 2 | Look in `Saved Games\DCS\rotorheads\` | `campaign.lua`, `world.lua`, and `livemap.json` exist. `world.lua` is rewritten every 30 seconds. |
+| 1 | Wait ~5 s after the mission starts | On-screen: *"Chuck's Thunderdome is live. Type -lives…"*. If you also see a *WARNING… not desanitized* message, re-run step 2 as Administrator. |
+| 2 | Look in `Saved Games\DCS\thunderdome\` | `campaign.lua`, `world.lua`, and `livemap.json` exist. `world.lua` is rewritten every 30 seconds. |
 | 3 | Chat `-help`, `-time`, `-lives`, `-farps` | Replies in chat. `-farps` lists the Bassel zone marked **(LC)** with unlimited crates. |
 | 4 | F10 map → Other → **CTLD** → Manage Troops | Load **Standard (6)** while on the apron, take off, land, unload. Blue infantry appears. |
 | 5 | In a Chinook (6 internal crates): CTLD → Manage Crates → **Humvee TOW** → **1**. That loads four small CDS crates. Fly at least 300 m off the apron, drop them, then Manage Crates → Build while the four are within 50 m | A TOW HMMWV is built where the crates were. |
@@ -146,23 +146,23 @@ Do these in order. Stop at the first one that fails and send me what happened (s
 ## Saves and the Mission Editor
 
 Every 30 seconds, and again when the mission stops, the server hook writes the war into a mission file beside
-the one you host: `RH Campaign A.miz` or `RH Campaign B.miz`. The file being hosted is locked, so it always
+the one you host: `CTD Syria A.miz` or `CTD Syria B.miz`. The file being hosted is locked, so it always
 writes the other one. Player-built FARPs are written in as real pads with their own warehouse (dynamic spawn,
 saved jet fuel, 999 of each helicopter), so DCS treats them like a pad placed in the editor.
 
 - Host the newest campaign file. The automatic restart does this by itself. If you host the older one, the hook
   loads the newer one before the campaign starts.
-- Host `RH Manual.miz` only to start a fresh war, after deleting `Saved Games\DCS\rotorheads`.
+- Host `CTD Syria Start.miz` only to start a fresh war, after deleting `Saved Games\DCS\thunderdome`.
 - To change the war: stop the server, open the newest campaign file in the Mission Editor, add, move, or delete
   units, FARP pads, or warehouse settings, save it under the same name, and host it. What the file holds is what
   loads: a deleted vehicle stays deleted, and a deleted FARP pad retires that FARP and frees its name.
 - A FARP marked during a flight comes up on the next restart, already in the file.
 - Do not use Esc, Save Mission over the open mission. It leaves a stuck `.writing` file.
 
-The result of the last write is `Saved Games\DCS\Missions\Rotorheads\last_export.txt`. The hook also
+The result of the last write is `Saved Games\DCS\Missions\Thunderdome\last_export.txt`. The hook also
 writes `hook_status.txt` there each time DCS loads it and each time a mission starts. If that file is older than
 the last DCS start, the hook is not loaded. Re-run
-`tools\windows\install.ps1` after an update so the hook and `rh_miz.lua` are current. DCS has to be restarted
+`tools\windows\install.ps1` after an update so the hook and `ctd_miz.lua` are current. DCS has to be restarted
 before a new hook loads.
 
 ## Step 6: When something is wrong
@@ -170,16 +170,16 @@ before a new hook loads.
 Send me:
 
 - what you did and what happened (screenshot of any Lua error box is great);
-- the lines from `Saved Games\DCS\Logs\dcs.log` that contain `[RH]`, `SCRIPTING` or `error`. This PowerShell
+- the lines from `Saved Games\DCS\Logs\dcs.log` that contain `[CTD]`, `SCRIPTING` or `error`. This PowerShell
   line collects them:
   ```powershell
-  Select-String -Path "$env:USERPROFILE\Saved Games\DCS\Logs\dcs.log" -Pattern '\[RH|SCRIPTING|ERROR' | Select-Object -Last 80
+  Select-String -Path "$env:USERPROFILE\Saved Games\DCS\Logs\dcs.log" -Pattern '\[CTD|SCRIPTING|ERROR' | Select-Object -Last 80
   ```
 
 I fix it here and push. Then on your PC:
 
 ```powershell
-cd C:\Rotorheads
+cd C:\Thunderdome
 git pull
 powershell -ExecutionPolicy Bypass -File tools\windows\install.ps1
 ```
@@ -193,9 +193,9 @@ The hook finds every path from the Saved Games folder it runs in, so the same fi
 1. On the server PC, install the DCS dedicated server and the map, clone this project, and run the install script
    as Administrator with `-Server -Desanitize`. That targets `Saved Games\DCS.dcs_serverrelease\`. Run
    `-Desanitize` again after every DCS update.
-2. Stop the mission on this PC. Copy both `RH Campaign A.miz` and `RH Campaign B.miz` from
+2. Stop the mission on this PC. Copy both `CTD Syria A.miz` and `CTD Syria B.miz` from
    `Saved Games\DCS\Missions\` into `Saved Games\DCS.dcs_serverrelease\Missions\` on the server.
-3. Copy the `Saved Games\DCS\rotorheads\` folder to `Saved Games\DCS.dcs_serverrelease\rotorheads\`. That is
+3. Copy the `Saved Games\DCS\thunderdome\` folder to `Saved Games\DCS.dcs_serverrelease\thunderdome\`. That is
    the rest of the war: FARP records, fuel and missiles, lives, and crate counts.
 4. Put either campaign file in the server's mission list (web GUI or `serverSettings.lua`, see
    `server/serverSettings.example.lua`). The hook switches to the newer one on the first frame, and every

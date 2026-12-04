@@ -3,31 +3,33 @@ description: How this DCS server is hosted, where files live, and how saves work
 alwaysApply: true
 ---
 
-# Rotorheads DCS host
+# Chuck's Thunderdome DCS host
 
 Read `docs/FRAMEWORK.md` before editing. It is how this server is built and what each mechanic does now. Before you finish, update the section of that file for the mechanic you changed. That update is how the next agent learns. Do not leave the lesson only in the chat.
 
 The owner hosts a LAN multiplayer server from the DCS client on the same PC. The dedicated server is not in use yet. One DCS install cannot host and edit at the same time. Stop the mission before opening the Mission Editor.
 
+The server, missions, scripts, and docs are named Chuck's Thunderdome. Do not bring back the old name in a file, folder, message, or log line. Naming is in `docs/FRAMEWORK.md` under Names.
+
 ## Paths
 
 - Game install: `D:\Games\DCS World`. Dedicated server install, for later: `D:\Games\DCS World Server`.
 - Saved Games: `C:\Users\Hill\Saved Games\DCS`.
-- `Missions\Rotorheads` holds the scripts (`rotorheads.lua`, `Moose_.lua`, `rh_loader.lua`). Do not delete it. Replacing `rotorheads.lua` does nothing until DCS is fully quit and the mission is launched again.
-- `Saved Games\DCS\rotorheads` is the campaign save (`campaign.lua`, `world.lua`). Deleting this folder resets the war to the units in the hosted mission. Deleting only `world.lua` does not reset it, because the unit list is also inside `campaign.lua`.
-- Host the newest of `Missions\RH Campaign A.miz` and `Missions\RH Campaign B.miz`. The hook writes the war into the one that is not hosted, and the restart hosts it. `RH Manual.miz` starts a fresh war. Do not send them back to `RH Test.miz`.
+- `Missions\Thunderdome` holds the scripts (`thunderdome.lua`, `Moose_.lua`, `ctd_loader.lua`). Do not delete it. Replacing `thunderdome.lua` does nothing until DCS is fully quit and the mission is launched again.
+- `Saved Games\DCS\thunderdome` is the campaign save (`campaign.lua`, `world.lua`). Deleting this folder resets the war to the units in the hosted mission. Deleting only `world.lua` does not reset it, because the unit list is also inside `campaign.lua`.
+- Host the newest of `Missions\CTD Syria A.miz` and `Missions\CTD Syria B.miz`. The hook writes the war into the one that is not hosted, and the restart hosts it. `CTD Syria Start.miz` starts a fresh war.
 
 ## Saves
 
-- The disk folder is the only resume path. Do not respawn units from `persistence/Rotorheads.json` inside a `.miz`. That hidden copy is written by Esc, Save Mission, and it puts editor-deleted vehicles back.
+- The disk folder is the only resume path. Do not respawn units from `persistence/Thunderdome.json` inside a `.miz`. That hidden copy is written by Esc, Save Mission, and it puts editor-deleted vehicles back.
 - Esc, Save Mission must use a new filename. Saving over the open mission leaves a stuck `.writing` file and does not update the mission being hosted.
 - Stopping the server does not rewrite the hosted `.miz`. It writes the other campaign file one last time. The Lua folder and that file update about every 30 seconds while the mission is running.
 - Editor changes go into the newest campaign file, with the server stopped, saved under the same name. Host that file. Its units are what loads, so a deleted vehicle or FARP pad stays gone without deleting the save folder.
-- For a dedicated server on another PC, copy both campaign files to its `Missions` folder and the `rotorheads` folder beside them. The hook uses `lfs.writedir()`.
+- For a dedicated server on another PC, copy both campaign files to its `Missions` folder and the `thunderdome` folder beside them. The hook uses `lfs.writedir()`.
 - `D:\Games\DCS World\Scripts\MissionScripting.lua` must keep `sanitizeModule('os')`, `sanitizeModule('io')`, and `sanitizeModule('lfs')` commented out. A DCS update puts those lines back. The server copy of that file is separate.
 
 - Nothing may sit within 40 m of a FARP pad. Crates there blow up or hot-start dynamic spawns. The mission clears them at launch.
-- `Missions\Rotorheads\hook_status.txt` shows whether the hook loaded. `last_export.txt` shows the last campaign write.
+- `Missions\Thunderdome\hook_status.txt` shows whether the hook loaded. `last_export.txt` shows the last campaign write.
 
 ## Scripting
 

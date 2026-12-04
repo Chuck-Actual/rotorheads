@@ -1,8 +1,6 @@
-# Private Rotorheads-style DCS server
+# Chuck's Thunderdome
 
-A from-scratch recreation of the gameplay of the [Rotorheads](https://rotorheads.fandom.com/wiki/Rotor_Heads_Wiki)
-DCS World helicopter server, for running your own private server. It is not Rotorheads' code (that is not
-public); it rebuilds the mechanics described in their wiki on top of the open-source
+A persistent DCS World helicopter campaign server, built on the open-source
 [MOOSE](https://github.com/FlightControl-Master/MOOSE) framework.
 
 ## What you get
@@ -32,7 +30,7 @@ public); it rebuilds the mechanics described in their wiki on top of the open-so
 - **Convoy escort side mission** for armed utility helicopters.
 - **Persistence** across restarts, plus a live map export.
 
-**Server hook** (`server/Hooks/rh_hooks.lua`): chat commands (`-time`, `-lives`, `-farps`, `-mash`,
+**Server hook** (`server/Hooks/ctd_hooks.lua`): chat commands (`-time`, `-lives`, `-farps`, `-mash`,
 `-help`), warnings before restart, an automatic restart every 5 hours, and an early restart when the
 server has been empty for a while.
 
@@ -51,7 +49,7 @@ npm run dev          # http://localhost:4317
 To show your own server, either:
 
 - run it on the DCS machine and point it at the export:
-  `LIVEMAP_STATE_FILE="C:\Users\YOU\Saved Games\DCS.dcs_serverrelease\rotorheads\livemap.json" npm run start`, or
+  `LIVEMAP_STATE_FILE="C:\Users\YOU\Saved Games\DCS.dcs_serverrelease\thunderdome\livemap.json" npm run start`, or
 - host it anywhere with `LIVEMAP_INGEST_TOKEN=<random secret>` set, and run the pusher on the DCS machine:
   `LIVEMAP_URL=https://your-map LIVEMAP_INGEST_TOKEN=<same secret> node livemap/scripts/push-state.mjs <path to livemap.json>`.
   Pushed state is kept in memory, so use one long-running server instance.
@@ -76,12 +74,12 @@ optionally [SRS](http://dcssimpleradio.com/) for radios.
    This lets mission scripts write files, so only run missions you trust. DCS updates overwrite this file, so
    redo it after every update.
 2. **Install the scripts and hook.** Run `tools\windows\install.ps1 -Server -Desanitize` from an Administrator
-   PowerShell (it also does step 1). Add your UCID to `admins` in `rh_hooks.lua` if you want `-save`.
+   PowerShell (it also does step 1). Add your UCID to `admins` in `ctd_hooks.lua` if you want `-save`.
 3. **Build the mission.** Follow [docs/MISSION_EDITOR.md](docs/MISSION_EDITOR.md): load `Moose_.lua` and
-   `mission/dist/rotorheads.lua` with triggers, then place the named zones, statics and template groups.
+   `mission/dist/thunderdome.lua` with triggers, then place the named zones, statics and template groups.
 4. **Configure the server.** Use `server/serverSettings.example.lua` as
    `Saved Games\DCS.dcs_serverrelease\Config\serverSettings.lua` (set a password to keep it private).
-5. Start the server. Saves and the live map export are written to `Saved Games\DCS.dcs_serverrelease\rotorheads\`.
+5. Start the server. Saves and the live map export are written to `Saved Games\DCS.dcs_serverrelease\thunderdome\`.
    Delete that folder to start a fresh campaign.
 
 Tune any number (lives, restart time, crate counts, capture radii, airframe capacities) in
@@ -95,7 +93,7 @@ The campaign logic is plain Lua 5.1 (the DCS scripting version). All DCS and MOO
 ```bash
 cd mission
 lua5.1 tests/run.lua      # 45 tests: factories, outposts, lives, logistics, convoy, markers, live map
-lua5.1 tools/build.lua    # bundles src/rh/*.lua into dist/rotorheads.lua
+lua5.1 tools/build.lua    # bundles src/rh/*.lua into dist/thunderdome.lua
 ```
 
 | Path | Contents |
@@ -112,7 +110,7 @@ lua5.1 tools/build.lua    # bundles src/rh/*.lua into dist/rotorheads.lua
 ## Known gaps
 
 - The DCS side has only been tested against the fake, not inside DCS. Expect a round of in-game fixes.
-  Check `dcs.log` for lines starting with `[RH]`.
+  Check `dcs.log` for lines starting with `[CTD]`.
 - Patreon slots, Discord registration codes, Combined Arms unit-control menus and the JTAC menu from the
   original server are not included. JTAC squads are plain troops; add a JTAC script if you want lasing.
 - FARPs damaged by REDFOR cannot be repaired with repair crates yet.

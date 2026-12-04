@@ -1,4 +1,4 @@
-# Rotorheads framework
+# Chuck's Thunderdome framework
 
 Agents read this before editing. When you change a mechanic, update that mechanic's section in this file before you finish. The next agent learns from this file, not from your chat.
 
@@ -6,19 +6,40 @@ Agents read this before editing. When you change a mechanic, update that mechani
 
 - Open new agents on this same project. `.cursor/rules/dcs-host.mdc` is always applied and points here.
 - Stay inside the mechanic you were asked about. FARP warehouse and pad stock are not part of a CTLD task.
-- Edit `mission/src/rh/*.lua`. From `mission/`, run `lua5.1 tests/run.lua` and then `lua5.1 tools/build.lua`. Commit `mission/dist/rotorheads.lua` with the source change.
-- The owner replaces `C:\Users\Hill\Saved Games\DCS\Missions\Rotorheads\rotorheads.lua`, quits the mission to the main menu, and hosts the newest `RH Campaign A.miz` or `RH Campaign B.miz` (see Campaign files). Replacing the script does not reload a mission that is already running.
-- Editor changes go into the newest campaign file, saved under the same name with the server stopped. `RH Manual.miz` is only the start of a fresh war.
+- Edit `mission/src/rh/*.lua`. From `mission/`, run `lua5.1 tests/run.lua` and then `lua5.1 tools/build.lua`. Commit `mission/dist/thunderdome.lua` with the source change.
+- The owner replaces `C:\Users\Hill\Saved Games\DCS\Missions\Thunderdome\thunderdome.lua`, quits the mission to the main menu, and hosts the newest `CTD Syria A.miz` or `CTD Syria B.miz` (see Campaign files). Replacing the script does not reload a mission that is already running.
+- Editor changes go into the newest campaign file, saved under the same name with the server stopped. `CTD Syria Start.miz` is only the start of a fresh war.
+
+## Names
+
+The campaign is Chuck's Thunderdome. Player-facing text says `Chuck's Thunderdome` or `Thunderdome`. On-screen warnings start with `THUNDERDOME`. The short tag is `CTD`.
+
+| What | Name |
+| --- | --- |
+| Mission title (Briefing tab, Mission Name), shown in the server list | `Chuck's Thunderdome \| Syria` |
+| Server name in `serverSettings.lua` | `Chuck's Thunderdome` |
+| Fresh-war mission | `CTD Syria Start.miz` (`mission/CTD_Syria_Start.miz` in the repo) |
+| Campaign slots the hook writes | `CTD Syria A.miz`, `CTD Syria B.miz` |
+| Script folder | `Missions\Thunderdome` |
+| Save folder | `Saved Games\DCS\thunderdome` |
+| Script, loader, hook, packer | `thunderdome.lua`, `ctd_loader.lua`, `ctd_hooks.lua`, `ctd_miz.lua` |
+| Log tags in `dcs.log` | `[CTD]`, `[CTD hook]` |
+
+A new map gets `CTD <Map> Start.miz` and the title `Chuck's Thunderdome | <Map>`. The slot names are fixed in `RHHook.slots` in `ctd_hooks.lua`, so change them there and in `mission/tests/test_hooks.lua` together. The server list shows the mission title, and falls back to the file name when the title is empty.
+
+The Lua namespace `RH`, the source folder `mission/src/rh`, and the editor group and zone prefix `RH_` (`RH_TPL_*`, `RH_FARP_*`, `RH_SAVE_COPY`, `RH_CONFIG_OVERRIDES`) are still the old short tag. The editor names live in the hosted campaign files and in the save, so renaming them needs the mission files and `campaign.lua` migrated in the same step. Do not rename only one side.
+
+`install.ps1` deletes `rh_hooks.lua` and `rh_miz.lua` from `Scripts\Hooks`, because an old hook beside `ctd_hooks.lua` would write a second pair of campaign files.
 
 ## What runs
 
-`rh_loader.lua` loads MOOSE, then `rotorheads.lua`. `tools/build.lua` concatenates the modules in this order, each inside its own `pcall`:
+`ctd_loader.lua` loads MOOSE, then `thunderdome.lua`. `tools/build.lua` concatenates the modules in this order, each inside its own `pcall`:
 
 `util`, `config`, `core`, `dcs`, `world`, `logistics`, `outposts`, `factories`, `redair`, `lives`, `markers`, `convoy`, `livemap`, `ctld`, `csar`, `main`
 
-`RH.start` in `main.lua` loads the save, restores the world, then starts logistics, outposts, factories, red air, paratroopers, lives, markers, convoy, CTLD, CSAR, and the live map. `RH.persistence.save` writes `Saved Games\DCS\rotorheads\campaign.lua`. Everything under `RH.state` is that file.
+`RH.start` in `main.lua` loads the save, restores the world, then starts logistics, outposts, factories, red air, paratroopers, lives, markers, convoy, CTLD, CSAR, and the live map. `RH.persistence.save` writes `Saved Games\DCS\thunderdome\campaign.lua`. Everything under `RH.state` is that file.
 
-`server/Hooks/rh_hooks.lua` is the server hook. It cannot see mission globals through `net.dostring_in`. Mission calls go through `a_do_script`.
+`server/Hooks/ctd_hooks.lua` is the server hook. It cannot see mission globals through `net.dostring_in`. Mission calls go through `a_do_script`.
 
 `mission/src/rh/dcs.lua` is the only module that calls the DCS API and MOOSE. Tests replace `RH.dcs` with `mission/tests/fake_dcs.lua`.
 
@@ -26,18 +47,18 @@ Agents read this before editing. When you change a mechanic, update that mechani
 
 | File | Role |
 | --- | --- |
-| `Missions\Rotorheads\rotorheads.lua` | The campaign script the mission loads. |
-| `Missions\Rotorheads\Moose_.lua` | MOOSE. Load it before the campaign script. |
-| `Missions\RH Manual.miz` | The start of a fresh war. FARP warehouse flags live in its `warehouses` file. |
-| `Missions\RH Campaign A.miz`, `RH Campaign B.miz` | The war written back into a mission by the hook. The newest one is hosted and is the one to open in the editor. |
-| `Saved Games\DCS\rotorheads\campaign.lua` | The war: FARPs, lives, factories, pad stock. |
-| `Saved Games\DCS\rotorheads\world.lua` | Ground units and statics captured from the running mission. |
+| `Missions\Thunderdome\thunderdome.lua` | The campaign script the mission loads. |
+| `Missions\Thunderdome\Moose_.lua` | MOOSE. Load it before the campaign script. |
+| `Missions\CTD Syria Start.miz` | The start of a fresh war. FARP warehouse flags live in its `warehouses` file. |
+| `Missions\CTD Syria A.miz`, `CTD Syria B.miz` | The war written back into a mission by the hook. The newest one is hosted and is the one to open in the editor. |
+| `Saved Games\DCS\thunderdome\campaign.lua` | The war: FARPs, lives, factories, pad stock. |
+| `Saved Games\DCS\thunderdome\world.lua` | Ground units and statics captured from the running mission. |
 
 `static1-4` and `static1-5` are the editor FARP pads (unit ids 1000011 and 1000023). The mission editor names statics that way. They are heliports, not a script group. Their warehouse entries must keep `dynamicSpawn = true` and `unlimitedFuel`, `unlimitedMunitions`, and `unlimitedAircrafts` false. `mission/tools/patch_farp_warehouses.py` rewrites those two entries. Writing `0` with `setLiquidAmount` or `setItem` does not turn an unlimited warehouse into an empty one.
 
 ## Campaign files
 
-`server/Hooks/rh_hooks.lua` writes the war into a mission about every 30 seconds and when the mission stops. It uses `mission/src/rh/miz.lua`, installed beside the hook as `rh_miz.lua`. The hosted file is locked, so it writes the other one of `RH Campaign A.miz` and `RH Campaign B.miz` (from `RH Manual.miz` it writes the older slot). The scheduled restart hosts the file it just wrote. On the first frame, before the campaign script loads, a hosted slot that is older than the other slot is swapped for the newer one. Paths come from `lfs.writedir()`, so the same hook works in `Saved Games\DCS` and in `Saved Games\DCS.dcs_serverrelease` on another PC.
+`server/Hooks/ctd_hooks.lua` writes the war into a mission about every 30 seconds and when the mission stops. It uses `mission/src/rh/miz.lua`, installed beside the hook as `ctd_miz.lua`. The hosted file is locked, so it writes the other one of `CTD Syria A.miz` and `CTD Syria B.miz` (from `CTD Syria Start.miz` it writes the older slot). The scheduled restart hosts the file it just wrote. On the first frame, before the campaign script loads, a hosted slot that is older than the other slot is swapped for the newer one. Paths come from `lfs.writedir()`, so the same hook works in `Saved Games\DCS` and in `Saved Games\DCS.dcs_serverrelease` on another PC.
 
 `miz.patch` works from `world.lua`. A group already in the file is moved in place and keeps its ids and warehouse. A name in `baseline` or `seen` that is no longer alive leaves the file, with its warehouse entry. A FARP in `world.farps` with no pad yet, including one marked this session, is written as a `Heliports` static (`FARP`, `FARPS`, dynamic spawn, hot start allowed) plus its `config.farp.services` pieces. Each new pad gets a `warehouses` entry: limited fuel, munitions, and aircraft, 999 of each helicopter, no planes, and `jet_fuel.InitFuel` set from the saved kilograms in tons. A logistics center pad gets the unlimited entry. Pads already in the file only have `InitFuel` updated. `persistence/` is dropped from the copy. The trigger zone `RH_SAVE_COPY` marks the file as a save, with property `savedAt` set to the world save time.
 
@@ -93,6 +114,6 @@ Outposts, factories, red air, paratroopers, lives, map markers, convoys, and the
 
 - Do not rebuild a FARP with `coalition.addGroup`. The dynamic-spawn list uses `coalition.addStaticObject` with `dynamicSpawn = true`, or the pad already saved in the mission.
 - Do not zero a warehouse to make it limited.
-- Do not respawn units from `persistence/Rotorheads.json` inside a `.miz`.
+- Do not respawn units from `persistence/Thunderdome.json` inside a `.miz`.
 - Do not export over the mission that is being hosted. Write the other campaign slot.
 - Do not compute the zip checksum bit by bit. The hook runs on the host's main thread every 30 seconds.

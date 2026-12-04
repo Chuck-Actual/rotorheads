@@ -77,7 +77,7 @@ export function Dashboard() {
             RH
           </div>
           <div>
-            <h1 className="text-base font-semibold leading-tight">{s?.campaign ?? "Rotorheads Live Map"}</h1>
+            <h1 className="text-base font-semibold leading-tight">{s?.campaign ?? "Chuck's Thunderdome Live Map"}</h1>
             <p className="text-xs text-muted-foreground">
               {s ? `${s.theatre} theatre` : "Connecting to server…"}
               {data && (
