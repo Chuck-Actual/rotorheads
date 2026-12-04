@@ -10,7 +10,7 @@ cfg = {
   ["listShuffle"] = false,
   ["listLoop"] = true,
   ["missionList"] = {
-    [1] = "C:\\Users\\YOU\\Saved Games\\DCS.dcs_serverrelease\\Missions\\CTD Syria A.miz",
+    [1] = "C:\\Users\\YOU\\Saved Games\\DCS.dcs_serverrelease\\Missions\\td_syria_a.miz",
   },
   ["listStartIndex"] = 1,
   ["require_pure_textures"] = false,

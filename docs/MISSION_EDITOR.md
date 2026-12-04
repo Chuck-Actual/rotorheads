@@ -4,8 +4,8 @@ The scripts find everything by name, so the mission file only needs objects plac
 Nothing has to be scripted by hand. Start with one factory, one outpost, two areas of operation and one FARP,
 check it works, then grow the map.
 
-This page builds the starting mission (`CTD Syria Start.miz`). Once the war is running, the server hook writes it
-into `CTD Syria A.miz` or `CTD Syria B.miz` beside the mission (see [LOCAL_TESTING.md](LOCAL_TESTING.md)).
+This page builds the starting mission (`td_syria_start.miz`). Once the war is running, the server hook writes it
+into `td_syria_a.miz` or `td_syria_b.miz` beside the mission (see [LOCAL_TESTING.md](LOCAL_TESTING.md)).
 Open the newest one to inspect, add, move, or delete units and FARPs, save it under the same name, and host it.
 Leave the hidden trigger zone `CTD_SAVE_COPY` in place: it tells the campaign that the file is a save.
 

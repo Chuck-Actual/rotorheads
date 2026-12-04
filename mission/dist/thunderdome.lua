@@ -1660,7 +1660,7 @@ CTD = CTD or {}
 local util = CTD.util
 
 -- Snapshot of every ground group, ship, and static. The server hook writes it into
--- CTD Syria A.miz or B.miz, the file the next launch hosts and the Mission Editor opens.
+-- td_syria_a.miz or td_syria_b.miz, the file the next launch hosts and the Mission Editor opens.
 local world = {}
 CTD.world = world
 
@@ -1892,7 +1892,7 @@ function world.restore()
   if world.hostingSaveCopy and world.saveCopyIsStale(saved) then
     world.hostingSaveCopy = false
     util.log("world restore: the hosted save copy is older than the campaign save, so missing units are put back")
-    CTD.dcs.message("all", "THUNDERDOME: this campaign file is older than the save. Host the newer CTD Syria A or B file. Missing units were put back from the save.", 60)
+    CTD.dcs.message("all", "THUNDERDOME: this campaign file is older than the save. Host the newer td_syria_a or td_syria_b file. Missing units were put back from the save.", 60)
   end
   local plan
   if world.hostingSaveCopy then
@@ -5858,7 +5858,7 @@ function chat.handle(playerName, text)
     CTD.dcs.message("blue", CTD.logistics.mashStatus(from), 15)
   elseif cmd == "-save" then
     CTD.persistence.save()
-    CTD.dcs.message("all", "Campaign saved. The server writes CTD Syria A.miz or B.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
+    CTD.dcs.message("all", "Campaign saved. The server writes td_syria_a.miz or td_syria_b.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
   end
 end
 

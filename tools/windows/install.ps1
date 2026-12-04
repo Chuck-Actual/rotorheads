@@ -115,11 +115,25 @@ foreach ($old in @("rh_hooks.lua", "rh_miz.lua")) {
     Ok "Removed old hook file $oldPath"
   }
 }
+# The first converted missions used the CTD Syria names. The hook now writes td_syria_a.miz and td_syria_b.miz.
+$missions = Join-Path $saved "Missions"
+foreach ($pair in @(
+  @{ Old = "CTD Syria A.miz"; New = "td_syria_a.miz" },
+  @{ Old = "CTD Syria B.miz"; New = "td_syria_b.miz" },
+  @{ Old = "CTD Syria Start.miz"; New = "td_syria_start.miz" }
+)) {
+  $from = Join-Path $missions $pair.Old
+  $to = Join-Path $missions $pair.New
+  if ((Test-Path -LiteralPath $from) -and -not (Test-Path -LiteralPath $to)) {
+    Rename-Item -LiteralPath $from -NewName $pair.New
+    Ok "Renamed $($pair.Old) to $($pair.New)"
+  }
+}
 if ($Migrate) {
   Copy-Item -Force (Join-Path $repo "tools\migrate\ctd_migrate.lua") (Join-Path $hooksDir "ctd_migrate.lua")
   Ok (Join-Path $hooksDir "ctd_migrate.lua")
   Warn "Start DCS once. The old save and newest campaign file are converted before any mission loads."
-  Warn "The result is written to $(Join-Path $saved 'thunderdome\migration.txt'). Then host Missions\CTD Syria A.miz."
+  Warn "The result is written to $(Join-Path $saved 'thunderdome\migration.txt'). Then host Missions\td_syria_a.miz."
 }
 
 Step "Downloading MOOSE ($MooseVersion)"

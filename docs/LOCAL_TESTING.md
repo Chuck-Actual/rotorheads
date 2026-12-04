@@ -13,7 +13,7 @@ Players spawn with **dynamic slots** at blue airfields and FARPs, so there are n
 | `%USERPROFILE%\Saved Games\DCS\Missions\Thunderdome\` | `thunderdome.lua` and `Moose_.lua` (copied by the install script). Save your `.miz` here too. |
 | `%USERPROFILE%\Saved Games\DCS\Scripts\Hooks\ctd_hooks.lua` | The server hook (chat commands, restart timer). Copied by the install script. |
 | `%USERPROFILE%\Saved Games\DCS\thunderdome\` | Campaign saves (`campaign.lua`, `world.lua`, `ctld.csv`, `csar.csv`) and `livemap.json`. **Delete it to start a fresh war.** |
-| `%USERPROFILE%\Saved Games\DCS\Missions\CTD Syria A.miz` and `CTD Syria B.miz` | The war written back into a mission: units, statics, and every FARP as a real pad with its warehouse. Host the newest one. Open it in the Mission Editor to change the war. |
+| `%USERPROFILE%\Saved Games\DCS\Missions\td_syria_a.miz` and `td_syria_b.miz` | The war written back into a mission: units, statics, and every FARP as a real pad with its warehouse. Host the newest one. Open it in the Mission Editor to change the war. |
 | `%USERPROFILE%\Saved Games\DCS\Logs\dcs.log` | The log. Every campaign line starts with `[CTD]`. |
 | `<DCS install>\Scripts\MissionScripting.lua` | Must be edited so the campaign can save (the install script does it). |
 
@@ -113,7 +113,7 @@ Anything the scripts need but you have not placed is skipped with a line in `dcs
 Loading with `dofile` means the mission always uses the latest script on disk: after an update you only
 re-run the install script and restart the mission. No need to re-open the Mission Editor.
 
-Save as `Saved Games\DCS\Missions\CTD Syria Start.miz`.
+Save as `Saved Games\DCS\Missions\td_syria_start.miz`.
 
 ## Step 4: Launch it as a local multiplayer server
 
@@ -121,7 +121,7 @@ Host from your game rather than single player. Dynamic slots, chat commands and 
 like the real server that way.
 
 1. Main menu → **Multiplayer** → **New Server**.
-2. Add `CTD Syria Start.miz`, set a password so it stays private, untick **Public**, and **Start**.
+2. Add `td_syria_start.miz`, set a password so it stays private, untick **Public**, and **Start**.
 3. In the slot list pick a dynamic slot at Bassel Al-Assad, e.g. a **UH-1H**.
 
 ## Step 5: Check it works
@@ -146,13 +146,13 @@ Do these in order. Stop at the first one that fails and send me what happened (s
 ## Saves and the Mission Editor
 
 Every 30 seconds, and again when the mission stops, the server hook writes the war into a mission file beside
-the one you host: `CTD Syria A.miz` or `CTD Syria B.miz`. The file being hosted is locked, so it always
+the one you host: `td_syria_a.miz` or `td_syria_b.miz`. The file being hosted is locked, so it always
 writes the other one. Player-built FARPs are written in as real pads with their own warehouse (dynamic spawn,
 saved jet fuel, 999 of each helicopter), so DCS treats them like a pad placed in the editor.
 
 - Host the newest campaign file. The automatic restart does this by itself. If you host the older one, the hook
   loads the newer one before the campaign starts.
-- Host `CTD Syria Start.miz` only to start a fresh war, after deleting `Saved Games\DCS\thunderdome`.
+- Host `td_syria_start.miz` only to start a fresh war, after deleting `Saved Games\DCS\thunderdome`.
 - To change the war: stop the server, open the newest campaign file in the Mission Editor, add, move, or delete
   units, FARP pads, or warehouse settings, save it under the same name, and host it. What the file holds is what
   loads: a deleted vehicle stays deleted, and a deleted FARP pad retires that FARP and frees its name.
@@ -193,7 +193,7 @@ The hook finds every path from the Saved Games folder it runs in, so the same fi
 1. On the server PC, install the DCS dedicated server and the map, clone this project, and run the install script
    as Administrator with `-Server -Desanitize`. That targets `Saved Games\DCS.dcs_serverrelease\`. Run
    `-Desanitize` again after every DCS update.
-2. Stop the mission on this PC. Copy both `CTD Syria A.miz` and `CTD Syria B.miz` from
+2. Stop the mission on this PC. Copy both `td_syria_a.miz` and `td_syria_b.miz` from
    `Saved Games\DCS\Missions\` into `Saved Games\DCS.dcs_serverrelease\Missions\` on the server.
 3. Copy the `Saved Games\DCS\thunderdome\` folder to `Saved Games\DCS.dcs_serverrelease\thunderdome\`. That is
    the rest of the war: FARP records, fuel and missiles, lives, and crate counts.

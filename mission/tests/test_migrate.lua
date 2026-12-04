@@ -55,8 +55,8 @@ T.test("the save folder and the newest campaign file are converted, old files st
     [root .. "rotorheads\\campaign.lua"] = { data = '{ farps = { RH_FARP_Bassel = { name = "RH_FARP_Bassel" } } }' },
     [root .. "rotorheads\\world.lua"] = { data = '{ groups = { "RH_TPL_BLUE_SUPPLY#001" } }' },
     [root .. "rotorheads\\world.lua.tmp"] = { data = "partial" },
-    [root .. "Missions\\RH Campaign A.miz"] = { data = readFile("CTD_Syria_Start.miz"), time = 10 },
-    [root .. "Missions\\RH Campaign B.miz"] = { data = readFile("CTD_Syria_Start.miz"), time = 20 },
+    [root .. "Missions\\RH Campaign A.miz"] = { data = readFile("td_syria_start.miz"), time = 10 },
+    [root .. "Missions\\RH Campaign B.miz"] = { data = readFile("td_syria_start.miz"), time = 20 },
   }
   local fs = memoryFs(files, { [root .. "rotorheads"] = true })
   local report, ok = M.run(root, p, fs)
@@ -65,14 +65,14 @@ T.test("the save folder and the newest campaign file are converted, old files st
   T.eq(files[root .. "thunderdome\\world.lua"].data, '{ groups = { "CTD_TPL_BLUE_SUPPLY#001" } }')
   T.ok(files[root .. "thunderdome\\world.lua.tmp"] == nil, "a partial .tmp file is not copied")
   T.ok(files[root .. "rotorheads\\campaign.lua"] ~= nil, "the old save stays as a backup")
-  local converted = files[root .. "Missions\\CTD Syria A.miz"]
-  T.ok(converted, "the newest slot is written as CTD Syria A.miz")
-  T.ok(files[root .. "Missions\\CTD Syria B.miz"] == nil, "only one campaign file is written")
+  local converted = files[root .. "Missions\\td_syria_a.miz"]
+  T.ok(converted, "the newest slot is written as td_syria_a.miz")
+  T.ok(files[root .. "Missions\\td_syria_b.miz"] == nil, "only one campaign file is written")
 end)
 
 T.test("a converted campaign file loads from the new folder and has no old names", function()
   local p = packer()
-  local out = assert(M.convertMiz(p, readFile("CTD_Syria_Start.miz")))
+  local out = assert(M.convertMiz(p, readFile("td_syria_start.miz")))
   local text
   assert(p.rewriteBytes(out, M.wantsEntry, function(name, t)
     if name == "mission" then text = t end
@@ -91,11 +91,11 @@ T.test("nothing is overwritten when the new files already exist", function()
     [root .. "rotorheads\\campaign.lua"] = { data = "old" },
     [root .. "thunderdome\\campaign.lua"] = { data = "new" },
     [root .. "Missions\\RH Campaign A.miz"] = { data = "old miz", time = 10 },
-    [root .. "Missions\\CTD Syria B.miz"] = { data = "new miz", time = 20 },
+    [root .. "Missions\\td_syria_b.miz"] = { data = "new miz", time = 20 },
   }
   local fs = memoryFs(files, { [root .. "rotorheads"] = true, [root .. "thunderdome"] = true })
   local _, ok = M.run(root, p, fs)
   T.ok(ok)
   T.eq(files[root .. "thunderdome\\campaign.lua"].data, "new")
-  T.ok(files[root .. "Missions\\CTD Syria A.miz"] == nil, "an existing new campaign wins")
+  T.ok(files[root .. "Missions\\td_syria_a.miz"] == nil, "an existing new campaign wins")
 end)

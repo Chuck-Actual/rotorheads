@@ -31,7 +31,7 @@ function chat.handle(playerName, text)
     CTD.dcs.message("blue", CTD.logistics.mashStatus(from), 15)
   elseif cmd == "-save" then
     CTD.persistence.save()
-    CTD.dcs.message("all", "Campaign saved. The server writes CTD Syria A.miz or B.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
+    CTD.dcs.message("all", "Campaign saved. The server writes td_syria_a.miz or td_syria_b.miz beside your mission. That file is the next launch and the one the Mission Editor opens.", 12)
   end
 end
 

@@ -17,7 +17,7 @@ The server, missions, scripts, and docs are named Chuck's Thunderdome. Do not br
 - Saved Games: `C:\Users\Hill\Saved Games\DCS`.
 - `Missions\Thunderdome` holds the scripts (`thunderdome.lua`, `Moose_.lua`, `ctd_loader.lua`). Do not delete it. Replacing `thunderdome.lua` does nothing until DCS is fully quit and the mission is launched again.
 - `Saved Games\DCS\thunderdome` is the campaign save (`campaign.lua`, `world.lua`). Deleting this folder resets the war to the units in the hosted mission. Deleting only `world.lua` does not reset it, because the unit list is also inside `campaign.lua`.
-- Host the newest of `Missions\CTD Syria A.miz` and `Missions\CTD Syria B.miz`. The hook writes the war into the one that is not hosted, and the restart hosts it. `CTD Syria Start.miz` starts a fresh war.
+- Host the newest of `Missions\td_syria_a.miz` and `Missions\td_syria_b.miz`. The hook writes the war into the one that is not hosted, and the restart hosts it. `td_syria_start.miz` starts a fresh war.
 
 ## Saves
 

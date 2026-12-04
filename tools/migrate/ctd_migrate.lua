@@ -7,9 +7,9 @@ local M = {}
 
 M.title = "Chuck's Thunderdome | Syria"
 M.oldSave, M.newSave = "rotorheads", "thunderdome"
-M.oldStart, M.newStart = "RH Manual.miz", "CTD Syria Start.miz"
+M.oldStart, M.newStart = "RH Manual.miz", "td_syria_start.miz"
 M.oldSlots = { "RH Campaign A.miz", "RH Campaign B.miz" }
-M.newSlots = { "CTD Syria A.miz", "CTD Syria B.miz" }
+M.newSlots = { "td_syria_a.miz", "td_syria_b.miz" }
 M.mizTextEntries = { mission = true, warehouses = true }
 
 -- Same names the code now uses: the RH_ editor prefix, the RH Lua namespace and aliases, and the old folder and file names.

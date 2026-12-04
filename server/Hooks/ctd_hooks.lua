@@ -74,7 +74,7 @@ local function findSource()
     roots[#roots + 1] = home .. "\\Saved Games\\DCS.openbeta\\"
   end
   for _, root in ipairs(roots) do
-    for _, name in ipairs({ "CTD Syria Start.miz" }) do
+    for _, name in ipairs({ "td_syria_start.miz" }) do
       local path = root .. "Missions\\" .. name
       tried[#tried + 1] = path
       if lfs.attributes(path) then return path, tried end
@@ -85,7 +85,7 @@ end
 
 -- The save is written into one of two mission files. The one being hosted is locked, so each
 -- launch writes the other one, and the next launch hosts that.
-CTDHook.slots = { "CTD Syria A.miz", "CTD Syria B.miz" }
+CTDHook.slots = { "td_syria_a.miz", "td_syria_b.miz" }
 
 local function splitPath(path)
   local dir, file = tostring(path or ""):match("^(.*)[/\\]([^/\\]+)$")
@@ -118,7 +118,7 @@ function CTDHook.slotTarget(source, dir)
   if not dir then return nil end
   local running = slotIndex(source)
   if running then return dir .. "\\" .. CTDHook.slots[3 - running] end
-  -- Hosting CTD Syria Start.miz or another file: overwrite the older slot, so the newer one stays as a backup.
+  -- Hosting td_syria_start.miz or another file: overwrite the older slot, so the newer one stays as a backup.
   local a, b = dir .. "\\" .. CTDHook.slots[1], dir .. "\\" .. CTDHook.slots[2]
   local ma, mb = modified(a), modified(b)
   if ma and mb and mb < ma then return b end
@@ -299,7 +299,7 @@ local function exportEditor()
     return
   end
   if not source then
-    writeNote(nil, "Campaign mission was not built.\r\nCTD Syria Start.miz was not found.\r\nLooked in " .. table.concat(tried, "\r\n"))
+    writeNote(nil, "Campaign mission was not built.\r\ntd_syria_start.miz was not found.\r\nLooked in " .. table.concat(tried, "\r\n"))
     return
   end
   local packer, packerErr = loadPacker()
