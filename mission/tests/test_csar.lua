@@ -48,15 +48,16 @@ T.test("pilots already on a pad are deleted and one in the field stays", functio
   T.eq(CTD.world.excluded("CTD_TPL_DOWNED_PILOT"), true, "the template stays in the mission")
 end)
 
-T.test("a new aircraft with the same group name gets a fresh CSAR menu", function()
-  local removed = 0
-  MENU_GROUP = { New = function() return { Remove = function() removed = removed + 1 end } end }
+T.test("entering a helicopter again rebuilds the CSAR menu", function()
+  place()
+  EVENTS = { PlayerEnterAircraft = 42, PilotDead = 9, Ejection = 10, Dead = 8, Crash = 11 }
+  local built = 0
+  MENU_GROUP = { New = function(_, _, text) if text == "CSAR" then built = built + 1 end return {} end }
   MENU_GROUP_COMMAND = { New = function() return {} end }
-  local oldMenu = { Remove = function() removed = removed + 1 end }
+  local reset = {}
+  CTD.dcs.resetGroupMenu = function(group, root) reset[#reset + 1] = group:GetName() .. ":" .. root end
   local heli = {
     GetName = function() return "UH-1" end,
-    GetID = function() return 9 end,
-    IsAlive = function() return true end,
     GetFirstUnitAlive = function()
       return {
         IsAlive = function() return true end,
@@ -67,23 +68,22 @@ T.test("a new aircraft with the same group name gets a fresh CSAR menu", functio
     end,
   }
   local inst = {
-    addedTo = { ["UH-1"] = 4 },
-    csarMenus = { ["UH-1"] = oldMenu },
+    addedTo = { ["UH-1"] = true },
+    downedPilots = {},
     AircraftType = {},
     allheligroupset = { GetSetObjects = function() return { heli } end },
     ScheduleOnce = function() end,
   }
-  GROUP = { FindByName = function() return heli end }
+  inst._EventHandler = function(self) self:_AddMedevacMenuItem() end
   CTD.csar.installHooks(inst)
   inst:_AddMedevacMenuItem()
-  T.eq(inst.addedTo["UH-1"], 9)
-  T.eq(inst.csarMenus["UH-1"] ~= oldMenu, true)
-  T.ok(removed >= 1, "the menu from the destroyed aircraft is removed")
-  T.eq(CTD.csar.menuIsCurrent(9, heli), true)
-  T.eq(CTD.csar.menuIsCurrent(4, heli), false)
+  T.eq(built, 0, "a menu already built is left alone")
+  inst:_EventHandler({ id = EVENTS.PlayerEnterAircraft, IniGroup = heli, IniPlayerName = "Hill" })
+  T.eq(reset[1], "UH-1:CSAR")
+  T.eq(built, 1)
+  T.eq(inst.addedTo["UH-1"], true)
   MENU_GROUP = nil
   MENU_GROUP_COMMAND = nil
-  GROUP = nil
 end)
 
 T.test("a crash on the pad does not call the MOOSE spawn", function()

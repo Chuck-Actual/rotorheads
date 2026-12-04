@@ -263,13 +263,37 @@ function ctld.create()
   ctld.installMenus(inst)
   inst:__Start(2)
   ctld.rebuildNasams()
-  -- Once the world snapshot exists it restores vehicles and crates itself. Loading CTLD's
-  -- csv as well would build a second copy. The first run still reads the csv, so a Humvee
-  -- saved only there can come back once and then join the snapshot.
-  if inst.enableLoadSave and not (CTD.state.world and CTD.state.world.baselineReady) then
+  if inst.enableLoadSave then
+    ctld.installCrateLoad(inst, CTD.state.world and CTD.state.world.baselineReady)
     inst:__Load(10)
   end
   return inst
+end
+
+-- The world snapshot restores built vehicles and troops, so once it exists ctld.csv only brings
+-- back crates. A crate left in the hosted campaign file is a plain static, so it is removed first.
+function ctld.installCrateLoad(inst, cratesOnly)
+  inst.loadSavedCrates = true
+  local stockLoad = inst.onafterLoad or (CTLD and CTLD.onafterLoad)
+  if not stockLoad then return end
+  function inst:onafterLoad(From, Event, To, path, filename)
+    local removed = 0
+    for _, obj in ipairs(CTD.dcs.snapshotGround and CTD.dcs.snapshotGround() or {}) do
+      if obj.kind == "static" and CTD.world.isCtldCrate(obj.name) then
+        CTD.dcs.destroyNamed(obj.name)
+        removed = removed + 1
+      end
+    end
+    if removed > 0 then util.log("removed %d crate statics from the mission file before CTLD loads its crates", removed) end
+    local vehicles, troops = self.InjectVehicles, self.InjectTroops
+    if cratesOnly then
+      self.InjectVehicles = function() end
+      self.InjectTroops = function() end
+    end
+    local ok, err = pcall(stockLoad, self, From, Event, To, path, filename)
+    self.InjectVehicles, self.InjectTroops = vehicles, troops
+    if not ok then util.log("CTLD load failed: %s", tostring(err)) end
+  end
 end
 
 -- Built vehicles stay on the crate. Moving them with Respawn appends another copy into the live group.
@@ -532,43 +556,52 @@ end
 
 -- Manage Crates already has eight MOOSE entries. The return command also sits on the CTLD
 -- menu itself, and it is added again whenever MOOSE rebuilds that menu.
-function ctld.groupId(group)
-  if not group or not group.GetID then return nil end
-  if group.IsAlive and not group:IsAlive() then return nil end
-  return group:GetID()
-end
-
--- A respawn keeps the group name and gets a new id. The radio items from the dead aircraft
--- stay registered until something removes them, and a few of those fill the F10 menu.
-function ctld.menuIsCurrent(storedId, group)
-  local id = ctld.groupId(group)
-  return storedId ~= nil and id ~= nil and storedId == id
-end
-
-function ctld.releaseStaleMenus(inst)
-  ctld.heldMenus = ctld.heldMenus or {}
-  for name, slot in pairs(ctld.heldMenus) do
-    local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
-    if not ctld.menuIsCurrent(slot.id, group) then
-      if slot.menu and slot.menu.Remove then pcall(function() slot.menu:Remove() end) end
-      ctld.heldMenus[name] = nil
-      if slot.unitName and inst.MenusDone then inst.MenusDone[slot.unitName] = nil end
-      if group then group.CTDReturnParents = nil end
+-- A player who just entered has no MenusDone entry. Their CTLD menu is cleared in DCS and in the
+-- MOOSE index first, so the rebuild below really adds it.
+function ctld.resetEnteringMenus(inst)
+  local set = inst.PilotGroups
+  if not set or not set.GetSetObjects or not CTD.dcs.resetGroupMenu then return end
+  inst.MenusDone = inst.MenusDone or {}
+  for _, group in pairs(set:GetSetObjects() or {}) do
+    local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
+    local unitName = unit and unit.GetName and unit:GetName()
+    if unitName and unit.IsPlayer and unit:IsPlayer() and not inst.MenusDone[unitName] then
+      CTD.dcs.resetGroupMenu(group, "CTLD")
+      group.CTLDTopmenu = nil
+      group.MyTopCratesMenu = nil
+      group.CTDReturnParents = nil
     end
   end
 end
 
-function ctld.rememberMenus(inst)
+-- Each troop entry loads one squad when clicked. MOOSE builds a submenu with "1".."5" under it.
+function ctld.flattenTroopMenus(inst, group, unit)
+  if not group or not MENU_GROUP_COMMAND or type(group.CTLD_TroopMenus) ~= "table" then return end
+  local menus = group.CTLD_TroopMenus
+  group.CTLD_TroopMenus = {}
+  for item, menu in pairs(menus) do
+    local parent = menu and menu.ParentMenu
+    local cargo = inst._FindTroopsCargoObject and inst:_FindTroopsCargoObject(item)
+    if parent and cargo and menu.Remove then
+      local text = menu.MenuText or item
+      pcall(function() menu:Remove() end)
+      local ok, err = pcall(function()
+        local command = MENU_GROUP_COMMAND:New(group, text, parent, inst._LoadTroops, inst, group, unit, cargo)
+        if command and command.Refresh then command:Refresh() end
+      end)
+      if not ok then util.log("troop menu %s: %s", tostring(text), tostring(err)) end
+    end
+  end
+end
+
+function ctld.afterMenus(inst)
   if not UNIT or not UNIT.FindByName then return end
-  ctld.heldMenus = ctld.heldMenus or {}
   for key, value in pairs(inst.CtldUnits or {}) do
     local unitName = type(value) == "string" and value or key
     if type(unitName) == "string" then
       local unit = UNIT:FindByName(unitName)
       local group = unit and unit.GetGroup and unit:GetGroup()
-      if group and group.GetName and group.CTLDTopmenu then
-        ctld.heldMenus[group:GetName()] = { menu = group.CTLDTopmenu, id = ctld.groupId(group), unitName = unitName }
-      end
+      ctld.flattenTroopMenus(inst, group, unit)
       ctld.attachReturnCommand(inst, group, unit)
     end
   end
@@ -578,9 +611,10 @@ function ctld.installMenus(inst)
   local refresh = inst._RefreshF10Menus
   if not refresh then return end
   function inst:_RefreshF10Menus()
-    ctld.releaseStaleMenus(self)
-    refresh(self)
-    ctld.rememberMenus(self)
+    ctld.resetEnteringMenus(self)
+    local ok, err = pcall(refresh, self)
+    if not ok then util.log("CTLD menu build failed: %s", tostring(err)) end
+    ctld.afterMenus(self)
   end
 end
 

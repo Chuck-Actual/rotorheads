@@ -23,6 +23,12 @@ local EXCLUDE_PREFIXES = {
   "Downed Pilot",
 }
 
+-- MOOSE CTLD names a crate "<cargo>-Container-<n>". CTLD reloads those from ctld.csv as cargo it can
+-- build. A copy kept here came back as a plain static that CTLD could not find.
+function world.isCtldCrate(name)
+  return type(name) == "string" and string.find(name, "%-Container%-%d+$") ~= nil
+end
+
 function world.excluded(name)
   if type(name) ~= "string" or name == "" then return true end
   for _, prefix in ipairs(EXCLUDE_PREFIXES) do
@@ -32,6 +38,7 @@ function world.excluded(name)
   if name:sub(1, 8) == "CTD_TPL_" and not string.find(name, "#", 1, true) and not string.find(name, "%-%d+$") then
     return true
   end
+  if world.isCtldCrate(name) then return true end
   -- The hospital tent is spawned from CTD.state.mashes. Saving it here put a second tent on the airfield.
   if CTD.logistics and CTD.logistics.isMashTent and CTD.logistics.isMashTent({ name = name }) then return true end
   return false

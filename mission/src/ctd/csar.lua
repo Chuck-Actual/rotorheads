@@ -107,6 +107,7 @@ function csar.installHooks(inst)
   -- records so the last few deaths all stay on the map.
   local stockHandler = inst._EventHandler
   function inst:_EventHandler(event)
+    if csar.isEnterEvent(event) and event.IniGroup then csar.resetMenu(self, event.IniGroup) end
     local player = event and event.IniPlayerName
     local point = csar.eventPoint(event)
     local where = point and csar.blocked(point)
@@ -174,14 +175,6 @@ function csar.installHooks(inst)
   end
 
   function inst:_AddMedevacMenuItem()
-    self.csarMenus = self.csarMenus or {}
-    for name in pairs(self.csarMenus) do
-      local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
-      if not csar.menuIsCurrent(self.addedTo[name], group) then
-        csar.removeMenu(self, name)
-        self.addedTo[name] = nil
-      end
-    end
     local groups = self.allheligroupset and self.allheligroupset:GetSetObjects() or {}
     for _, group in pairs(groups) do
       local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
@@ -192,12 +185,9 @@ function csar.installHooks(inst)
           self.csarUnits = self.csarUnits or {}
           self.csarUnits[unitName] = unitName
           local name = group:GetName()
-          local id = csar.groupId(group)
-          if not csar.menuIsCurrent(self.addedTo[name], group) then
-            csar.removeMenu(self, name)
-            self.addedTo[name] = id or true
-            self.csarMenus = self.csarMenus or {}
-            self.csarMenus[name] = csar.buildMenu(self, group, unitName)
+          if self.addedTo[name] == nil then
+            self.addedTo[name] = true
+            csar.buildMenu(self, group, unitName)
           end
         end
       end
@@ -611,27 +601,25 @@ function csar.trimPlayerPilots(player)
   end
 end
 
-function csar.groupId(group)
-  if not group or not group.GetID then return nil end
-  if group.IsAlive and not group:IsAlive() then return nil end
-  return group:GetID()
-end
-
-function csar.menuIsCurrent(storedId, group)
-  local id = csar.groupId(group)
-  return storedId ~= nil and id ~= nil and storedId == id
-end
-
-function csar.removeMenu(inst, groupName)
-  local menu = inst.csarMenus and inst.csarMenus[groupName]
-  if menu and menu.Remove then pcall(function() menu:Remove() end) end
-  if inst.csarMenus then inst.csarMenus[groupName] = nil end
+-- A player entering a helicopter gets the CSAR menu built again. The old one is cleared in DCS
+-- and in the MOOSE index, which can otherwise keep the item while DCS no longer shows it.
+function csar.resetMenu(inst, group)
+  if not group or not group.GetName then return end
+  local groupName = group:GetName()
+  if CTD.dcs.resetGroupMenu then CTD.dcs.resetGroupMenu(group, "CSAR") end
+  if inst.addedTo then inst.addedTo[groupName] = nil end
   local kept = {}
   for _, slot in ipairs(csar.signalMenus or {}) do
     local name = slot.group and slot.group.GetName and slot.group:GetName()
     if name ~= groupName then kept[#kept + 1] = slot end
   end
   csar.signalMenus = kept
+end
+
+function csar.isEnterEvent(event)
+  if not event or not EVENTS then return false end
+  return (EVENTS.PlayerEnterAircraft ~= nil and event.id == EVENTS.PlayerEnterAircraft)
+    or (EVENTS.PlayerEnterUnit ~= nil and event.id == EVENTS.PlayerEnterUnit)
 end
 
 function csar.buildMenu(inst, group, unitName)
@@ -670,7 +658,6 @@ function csar.buildMenu(inst, group, unitName)
   MENU_GROUP_COMMAND:New(group, "Smoke closest MASH", mash, function()
     inst:_ReqsmokeMash(unitName)
   end)
-  return root
 end
 
 function csar.pilotsNear(unitName, radius)

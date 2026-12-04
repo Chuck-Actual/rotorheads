@@ -1036,6 +1036,27 @@ function dcs.unitExists(unitName)
   return ok and u ~= nil and u.isExist ~= nil and u:isExist()
 end
 
+-- MOOSE keeps its own index of group radio items by group name. When the aircraft is replaced,
+-- the index can still hold "CTLD" or "CSAR" while DCS no longer shows it, and MENU_GROUP:New then
+-- returns the cached item without adding it. Both sides are cleared so the next build adds it again.
+function dcs.resetGroupMenu(group, rootText)
+  if not group or not group.GetName or type(rootText) ~= "string" then return false end
+  local name = group:GetName()
+  local index = MENU_INDEX and MENU_INDEX.Group and MENU_INDEX.Group[name]
+  if index and index.Menus then
+    local root = "@" .. rootText
+    for path in pairs(index.Menus) do
+      if path == root or path:sub(1, #root + 1) == root .. "@" then index.Menus[path] = nil end
+    end
+  end
+  local okId, id = pcall(function() return group:GetID() end)
+  if okId and id and missionCommands and missionCommands.removeItemForGroup then
+    local ok, err = pcall(missionCommands.removeItemForGroup, id, { rootText })
+    if not ok then util.log("menu reset %s for %s: %s", rootText, tostring(name), tostring(err)) end
+  end
+  return true
+end
+
 function dcs.destroyWeapon(weapon)
   if weapon and weapon.isExist and weapon:isExist() then weapon:destroy() end
 end
@@ -1700,6 +1721,12 @@ local EXCLUDE_PREFIXES = {
   "Downed Pilot",
 }
 
+-- MOOSE CTLD names a crate "<cargo>-Container-<n>". CTLD reloads those from ctld.csv as cargo it can
+-- build. A copy kept here came back as a plain static that CTLD could not find.
+function world.isCtldCrate(name)
+  return type(name) == "string" and string.find(name, "%-Container%-%d+$") ~= nil
+end
+
 function world.excluded(name)
   if type(name) ~= "string" or name == "" then return true end
   for _, prefix in ipairs(EXCLUDE_PREFIXES) do
@@ -1709,6 +1736,7 @@ function world.excluded(name)
   if name:sub(1, 8) == "CTD_TPL_" and not string.find(name, "#", 1, true) and not string.find(name, "%-%d+$") then
     return true
   end
+  if world.isCtldCrate(name) then return true end
   -- The hospital tent is spawned from CTD.state.mashes. Saving it here put a second tent on the airfield.
   if CTD.logistics and CTD.logistics.isMashTent and CTD.logistics.isMashTent({ name = name }) then return true end
   return false
@@ -4670,13 +4698,37 @@ function ctld.create()
   ctld.installMenus(inst)
   inst:__Start(2)
   ctld.rebuildNasams()
-  -- Once the world snapshot exists it restores vehicles and crates itself. Loading CTLD's
-  -- csv as well would build a second copy. The first run still reads the csv, so a Humvee
-  -- saved only there can come back once and then join the snapshot.
-  if inst.enableLoadSave and not (CTD.state.world and CTD.state.world.baselineReady) then
+  if inst.enableLoadSave then
+    ctld.installCrateLoad(inst, CTD.state.world and CTD.state.world.baselineReady)
     inst:__Load(10)
   end
   return inst
+end
+
+-- The world snapshot restores built vehicles and troops, so once it exists ctld.csv only brings
+-- back crates. A crate left in the hosted campaign file is a plain static, so it is removed first.
+function ctld.installCrateLoad(inst, cratesOnly)
+  inst.loadSavedCrates = true
+  local stockLoad = inst.onafterLoad or (CTLD and CTLD.onafterLoad)
+  if not stockLoad then return end
+  function inst:onafterLoad(From, Event, To, path, filename)
+    local removed = 0
+    for _, obj in ipairs(CTD.dcs.snapshotGround and CTD.dcs.snapshotGround() or {}) do
+      if obj.kind == "static" and CTD.world.isCtldCrate(obj.name) then
+        CTD.dcs.destroyNamed(obj.name)
+        removed = removed + 1
+      end
+    end
+    if removed > 0 then util.log("removed %d crate statics from the mission file before CTLD loads its crates", removed) end
+    local vehicles, troops = self.InjectVehicles, self.InjectTroops
+    if cratesOnly then
+      self.InjectVehicles = function() end
+      self.InjectTroops = function() end
+    end
+    local ok, err = pcall(stockLoad, self, From, Event, To, path, filename)
+    self.InjectVehicles, self.InjectTroops = vehicles, troops
+    if not ok then util.log("CTLD load failed: %s", tostring(err)) end
+  end
 end
 
 -- Built vehicles stay on the crate. Moving them with Respawn appends another copy into the live group.
@@ -4939,43 +4991,52 @@ end
 
 -- Manage Crates already has eight MOOSE entries. The return command also sits on the CTLD
 -- menu itself, and it is added again whenever MOOSE rebuilds that menu.
-function ctld.groupId(group)
-  if not group or not group.GetID then return nil end
-  if group.IsAlive and not group:IsAlive() then return nil end
-  return group:GetID()
-end
-
--- A respawn keeps the group name and gets a new id. The radio items from the dead aircraft
--- stay registered until something removes them, and a few of those fill the F10 menu.
-function ctld.menuIsCurrent(storedId, group)
-  local id = ctld.groupId(group)
-  return storedId ~= nil and id ~= nil and storedId == id
-end
-
-function ctld.releaseStaleMenus(inst)
-  ctld.heldMenus = ctld.heldMenus or {}
-  for name, slot in pairs(ctld.heldMenus) do
-    local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
-    if not ctld.menuIsCurrent(slot.id, group) then
-      if slot.menu and slot.menu.Remove then pcall(function() slot.menu:Remove() end) end
-      ctld.heldMenus[name] = nil
-      if slot.unitName and inst.MenusDone then inst.MenusDone[slot.unitName] = nil end
-      if group then group.CTDReturnParents = nil end
+-- A player who just entered has no MenusDone entry. Their CTLD menu is cleared in DCS and in the
+-- MOOSE index first, so the rebuild below really adds it.
+function ctld.resetEnteringMenus(inst)
+  local set = inst.PilotGroups
+  if not set or not set.GetSetObjects or not CTD.dcs.resetGroupMenu then return end
+  inst.MenusDone = inst.MenusDone or {}
+  for _, group in pairs(set:GetSetObjects() or {}) do
+    local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
+    local unitName = unit and unit.GetName and unit:GetName()
+    if unitName and unit.IsPlayer and unit:IsPlayer() and not inst.MenusDone[unitName] then
+      CTD.dcs.resetGroupMenu(group, "CTLD")
+      group.CTLDTopmenu = nil
+      group.MyTopCratesMenu = nil
+      group.CTDReturnParents = nil
     end
   end
 end
 
-function ctld.rememberMenus(inst)
+-- Each troop entry loads one squad when clicked. MOOSE builds a submenu with "1".."5" under it.
+function ctld.flattenTroopMenus(inst, group, unit)
+  if not group or not MENU_GROUP_COMMAND or type(group.CTLD_TroopMenus) ~= "table" then return end
+  local menus = group.CTLD_TroopMenus
+  group.CTLD_TroopMenus = {}
+  for item, menu in pairs(menus) do
+    local parent = menu and menu.ParentMenu
+    local cargo = inst._FindTroopsCargoObject and inst:_FindTroopsCargoObject(item)
+    if parent and cargo and menu.Remove then
+      local text = menu.MenuText or item
+      pcall(function() menu:Remove() end)
+      local ok, err = pcall(function()
+        local command = MENU_GROUP_COMMAND:New(group, text, parent, inst._LoadTroops, inst, group, unit, cargo)
+        if command and command.Refresh then command:Refresh() end
+      end)
+      if not ok then util.log("troop menu %s: %s", tostring(text), tostring(err)) end
+    end
+  end
+end
+
+function ctld.afterMenus(inst)
   if not UNIT or not UNIT.FindByName then return end
-  ctld.heldMenus = ctld.heldMenus or {}
   for key, value in pairs(inst.CtldUnits or {}) do
     local unitName = type(value) == "string" and value or key
     if type(unitName) == "string" then
       local unit = UNIT:FindByName(unitName)
       local group = unit and unit.GetGroup and unit:GetGroup()
-      if group and group.GetName and group.CTLDTopmenu then
-        ctld.heldMenus[group:GetName()] = { menu = group.CTLDTopmenu, id = ctld.groupId(group), unitName = unitName }
-      end
+      ctld.flattenTroopMenus(inst, group, unit)
       ctld.attachReturnCommand(inst, group, unit)
     end
   end
@@ -4985,9 +5046,10 @@ function ctld.installMenus(inst)
   local refresh = inst._RefreshF10Menus
   if not refresh then return end
   function inst:_RefreshF10Menus()
-    ctld.releaseStaleMenus(self)
-    refresh(self)
-    ctld.rememberMenus(self)
+    ctld.resetEnteringMenus(self)
+    local ok, err = pcall(refresh, self)
+    if not ok then util.log("CTLD menu build failed: %s", tostring(err)) end
+    ctld.afterMenus(self)
   end
 end
 
@@ -5320,6 +5382,7 @@ function csar.installHooks(inst)
   -- records so the last few deaths all stay on the map.
   local stockHandler = inst._EventHandler
   function inst:_EventHandler(event)
+    if csar.isEnterEvent(event) and event.IniGroup then csar.resetMenu(self, event.IniGroup) end
     local player = event and event.IniPlayerName
     local point = csar.eventPoint(event)
     local where = point and csar.blocked(point)
@@ -5387,14 +5450,6 @@ function csar.installHooks(inst)
   end
 
   function inst:_AddMedevacMenuItem()
-    self.csarMenus = self.csarMenus or {}
-    for name in pairs(self.csarMenus) do
-      local group = GROUP and GROUP.FindByName and GROUP:FindByName(name)
-      if not csar.menuIsCurrent(self.addedTo[name], group) then
-        csar.removeMenu(self, name)
-        self.addedTo[name] = nil
-      end
-    end
     local groups = self.allheligroupset and self.allheligroupset:GetSetObjects() or {}
     for _, group in pairs(groups) do
       local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
@@ -5405,12 +5460,9 @@ function csar.installHooks(inst)
           self.csarUnits = self.csarUnits or {}
           self.csarUnits[unitName] = unitName
           local name = group:GetName()
-          local id = csar.groupId(group)
-          if not csar.menuIsCurrent(self.addedTo[name], group) then
-            csar.removeMenu(self, name)
-            self.addedTo[name] = id or true
-            self.csarMenus = self.csarMenus or {}
-            self.csarMenus[name] = csar.buildMenu(self, group, unitName)
+          if self.addedTo[name] == nil then
+            self.addedTo[name] = true
+            csar.buildMenu(self, group, unitName)
           end
         end
       end
@@ -5824,27 +5876,25 @@ function csar.trimPlayerPilots(player)
   end
 end
 
-function csar.groupId(group)
-  if not group or not group.GetID then return nil end
-  if group.IsAlive and not group:IsAlive() then return nil end
-  return group:GetID()
-end
-
-function csar.menuIsCurrent(storedId, group)
-  local id = csar.groupId(group)
-  return storedId ~= nil and id ~= nil and storedId == id
-end
-
-function csar.removeMenu(inst, groupName)
-  local menu = inst.csarMenus and inst.csarMenus[groupName]
-  if menu and menu.Remove then pcall(function() menu:Remove() end) end
-  if inst.csarMenus then inst.csarMenus[groupName] = nil end
+-- A player entering a helicopter gets the CSAR menu built again. The old one is cleared in DCS
+-- and in the MOOSE index, which can otherwise keep the item while DCS no longer shows it.
+function csar.resetMenu(inst, group)
+  if not group or not group.GetName then return end
+  local groupName = group:GetName()
+  if CTD.dcs.resetGroupMenu then CTD.dcs.resetGroupMenu(group, "CSAR") end
+  if inst.addedTo then inst.addedTo[groupName] = nil end
   local kept = {}
   for _, slot in ipairs(csar.signalMenus or {}) do
     local name = slot.group and slot.group.GetName and slot.group:GetName()
     if name ~= groupName then kept[#kept + 1] = slot end
   end
   csar.signalMenus = kept
+end
+
+function csar.isEnterEvent(event)
+  if not event or not EVENTS then return false end
+  return (EVENTS.PlayerEnterAircraft ~= nil and event.id == EVENTS.PlayerEnterAircraft)
+    or (EVENTS.PlayerEnterUnit ~= nil and event.id == EVENTS.PlayerEnterUnit)
 end
 
 function csar.buildMenu(inst, group, unitName)
@@ -5883,7 +5933,6 @@ function csar.buildMenu(inst, group, unitName)
   MENU_GROUP_COMMAND:New(group, "Smoke closest MASH", mash, function()
     inst:_ReqsmokeMash(unitName)
   end)
-  return root
 end
 
 function csar.pilotsNear(unitName, radius)

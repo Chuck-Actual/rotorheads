@@ -375,6 +375,27 @@ function dcs.unitExists(unitName)
   return ok and u ~= nil and u.isExist ~= nil and u:isExist()
 end
 
+-- MOOSE keeps its own index of group radio items by group name. When the aircraft is replaced,
+-- the index can still hold "CTLD" or "CSAR" while DCS no longer shows it, and MENU_GROUP:New then
+-- returns the cached item without adding it. Both sides are cleared so the next build adds it again.
+function dcs.resetGroupMenu(group, rootText)
+  if not group or not group.GetName or type(rootText) ~= "string" then return false end
+  local name = group:GetName()
+  local index = MENU_INDEX and MENU_INDEX.Group and MENU_INDEX.Group[name]
+  if index and index.Menus then
+    local root = "@" .. rootText
+    for path in pairs(index.Menus) do
+      if path == root or path:sub(1, #root + 1) == root .. "@" then index.Menus[path] = nil end
+    end
+  end
+  local okId, id = pcall(function() return group:GetID() end)
+  if okId and id and missionCommands and missionCommands.removeItemForGroup then
+    local ok, err = pcall(missionCommands.removeItemForGroup, id, { rootText })
+    if not ok then util.log("menu reset %s for %s: %s", rootText, tostring(name), tostring(err)) end
+  end
+  return true
+end
+
 function dcs.destroyWeapon(weapon)
   if weapon and weapon.isExist and weapon:isExist() then weapon:destroy() end
 end

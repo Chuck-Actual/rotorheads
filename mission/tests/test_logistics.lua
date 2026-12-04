@@ -485,17 +485,91 @@ T.test("a built vehicle stays on the crate", function()
     GetVec2 = function() return { x = 5, y = 6 } end,
   })
   T.eq(moved, false)
-  local removed = 0
-  local held = { Remove = function() removed = removed + 1 end }
-  CTD.ctld.heldMenus = { ["UH-1"] = { id = 4, menu = held, unitName = "UH-1-1" } }
-  local menuInst = { MenusDone = { ["UH-1-1"] = true } }
-  GROUP = { FindByName = function() return { GetID = function() return 9 end, IsAlive = function() return true end } end }
-  CTD.ctld.releaseStaleMenus(menuInst)
+end)
+
+T.test("a player entering gets the CTLD menu cleared before it is built again", function()
+  T.fresh()
+  dofile("src/ctd/ctld.lua")
+  local reset = {}
+  CTD.dcs.resetGroupMenu = function(group, root) reset[#reset + 1] = group.name .. ":" .. root end
+  local function heli(name, unitName)
+    local unit = { GetName = function() return unitName end, IsPlayer = function() return true end }
+    return { name = name, CTLDTopmenu = { stale = true }, GetFirstUnitAlive = function() return unit end }
+  end
+  local entering, flying = heli("UH-1", "UH-1-1"), heli("UH-2", "UH-2-1")
+  local inst = {
+    MenusDone = { ["UH-2-1"] = true },
+    PilotGroups = { GetSetObjects = function() return { entering, flying } end },
+  }
+  CTD.ctld.resetEnteringMenus(inst)
+  T.eq(#reset, 1)
+  T.eq(reset[1], "UH-1:CTLD")
+  T.eq(entering.CTLDTopmenu, nil)
+  T.ok(flying.CTLDTopmenu ~= nil, "a pilot already flying keeps the menu")
+end)
+
+T.test("clicking a troop entry loads one squad without a quantity submenu", function()
+  T.fresh()
+  dofile("src/ctd/ctld.lua")
+  local added, removed = {}, 0
+  MENU_GROUP_COMMAND = { New = function(_, group, text, parent, fn, inst, g, u, cargo)
+    added[#added + 1] = { text = text, parent = parent, fn = fn, cargo = cargo }
+    return {}
+  end }
+  local subcat = { name = "Anti-Air" }
+  local group = { CTLD_TroopMenus = {
+    ["Anti-Air (12)"] = { MenuText = "Anti-Air (12)", ParentMenu = subcat, Remove = function() removed = removed + 1 end },
+  } }
+  local loader = function() end
+  local inst = { _LoadTroops = loader, _FindTroopsCargoObject = function(_, item) return { name = item } end }
+  CTD.ctld.flattenTroopMenus(inst, group, {})
   T.eq(removed, 1)
-  T.eq(menuInst.MenusDone["UH-1-1"], nil)
-  T.eq(CTD.ctld.menuIsCurrent(9, { GetID = function() return 9 end, IsAlive = function() return true end }), true)
-  GROUP = nil
-  CTD.ctld.heldMenus = nil
+  T.eq(#added, 1)
+  T.eq(added[1].text, "Anti-Air (12)")
+  T.eq(added[1].parent, subcat)
+  T.eq(added[1].fn, loader)
+  T.eq(added[1].cargo.name, "Anti-Air (12)")
+  T.eq(next(group.CTLD_TroopMenus), nil, "MOOSE has no quantity menu left to refill")
+  MENU_GROUP_COMMAND = nil
+end)
+
+T.test("a CTLD crate is not saved by the world snapshot", function()
+  T.fresh()
+  T.eq(CTD.world.excluded("NASAMS LN C-Container-48213"), true)
+  T.eq(CTD.world.excluded("General supply x5-Container-7"), true)
+  T.eq(CTD.world.excluded("CTD_TPL_BLUE_NASAMS_LNC#001"), false)
+end)
+
+T.test("after the first launch ctld.csv brings back crates and not vehicles", function()
+  T.fresh()
+  dofile("src/ctd/ctld.lua")
+  local destroyed = {}
+  CTD.dcs.snapshotGround = function()
+    return {
+      { kind = "static", name = "NASAMS LN C-Container-11" },
+      { kind = "static", name = "Shed" },
+    }
+  end
+  CTD.dcs.destroyNamed = function(name) destroyed[#destroyed + 1] = name end
+  local injected = { vehicles = 0, statics = 0 }
+  local inst = {
+    InjectVehicles = function() injected.vehicles = injected.vehicles + 1 end,
+    InjectTroops = function() injected.vehicles = injected.vehicles + 1 end,
+  }
+  inst.onafterLoad = function(self)
+    self:InjectVehicles()
+    self:InjectTroops()
+    injected.statics = injected.statics + 1
+  end
+  CTD.ctld.installCrateLoad(inst, true)
+  inst:onafterLoad()
+  T.eq(inst.loadSavedCrates, true)
+  T.eq(injected.vehicles, 0)
+  T.eq(injected.statics, 1)
+  T.eq(#destroyed, 1)
+  T.eq(destroyed[1], "NASAMS LN C-Container-11")
+  inst:InjectVehicles()
+  T.eq(injected.vehicles, 1, "vehicle injection works again after the load")
 end)
 
 T.test("general supply cannot be built into a FARP", function()
