@@ -48,6 +48,7 @@ T.test("editor patch adds a Humvee, moves a tank, and deletes a dead one", funct
   }
   miz.patch(mission, {
     baseline = { ["Tank 1"] = true, ["Old Truck"] = true },
+    farps = { { name = "FARP 01", x = 8, y = 9, pending = true } },
     objects = {
       { name = "Tank 1", kind = "vehicle", origin = "baseline", x = 30, y = 40, units = { { name = "Tank 1", x = 30, y = 40, heading = 1.5 } } },
       { name = "CTD_TPL_BLUE_HMMWV_TOW#001", kind = "vehicle", origin = "runtime", coalition = "blue", country = 2, x = 100, y = 200,
@@ -362,6 +363,9 @@ T.test("a decommissioned FARP pad leaves the file even while the live snapshot s
     { name = "static1-4", x = 1, y = 1, units = { { name = "static1-4", type = "FARP", category = "Heliports", unitId = 77, x = 1, y = 1 } } },
     { name = "FARP SWITCHBLADE", x = 1, y = 2, units = { { name = "FARP SWITCHBLADE", type = "FARP", category = "Heliports", unitId = 78, x = 1, y = 2 } } },
   } }
+  mission.coalition.red = { country = { { id = 0, static = { group = {
+    { name = "Red Pad", x = 9, y = 9, units = { { name = "Red Pad", type = "FARP", category = "Heliports", unitId = 79, x = 9, y = 9 } } },
+  } } } } }
   miz.patch(mission, {
     baseline = {},
     seen = {},
@@ -376,6 +380,7 @@ T.test("a decommissioned FARP pad leaves the file even while the live snapshot s
   local found = staticsNamed(mission)
   T.eq(found["static1-4"], nil)
   T.eq(found["FARP SWITCHBLADE"], nil)
+  T.eq(found["Red Pad"], 1)
   T.eq(found["FARP MUSTANG"], 1)
   local moved = staticsNamed(mission)["FARP MUSTANG#group"]
   T.eq(moved.x, 80000)
@@ -405,7 +410,10 @@ T.test("an editor save that put 100 of everything back is reset on the next expo
     { name = "FARP OUTLAW", units = { { name = "FARP OUTLAW", type = "FARP", category = "Heliports", unitId = 61 } } },
     { name = "LC Pad", units = { { name = "LC Pad", type = "FARP", category = "Heliports", unitId = 62 } } },
   } }
-  local world = { baseline = {}, seen = {}, pads = { ["FARP OUTLAW"] = 6559 }, airframes = 999, objects = {
+  local world = { baseline = {}, seen = {}, pads = { ["FARP OUTLAW"] = 6559 }, airframes = 999, farps = {
+    { name = "FARP OUTLAW", x = 0, y = 0, built = true },
+    { name = "LC Pad", x = 0, y = 0, lc = true },
+  }, objects = {
     { name = "FARP OUTLAW", kind = "static", farp = true, x = 0, y = 0 },
     { name = "LC Pad", kind = "static", farp = true, x = 0, y = 0 },
   } }

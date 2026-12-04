@@ -969,6 +969,26 @@ function miz.patch(mission, world)
   for name, on in pairs(world.retired or {}) do
     if on == true and type(name) == "string" then drop[name] = true end
   end
+  -- A pad with no campaign record is the one decommission left behind. DCS will not delete it
+  -- in the running mission, and the live snapshot still lists it, so the file has to leave it out.
+  local farpByName = {}
+  for _, rec in ipairs(world.farps or {}) do
+    if type(rec.name) == "string" then farpByName[rec.name] = rec end
+  end
+  local function sparePad(name, unit)
+    if type(name) ~= "string" or name == "" or farpByName[name] then return false end
+    if type(unit) ~= "table" then return false end
+    if unit.category == "Heliports" then return true end
+    local kind = unit.type or ""
+    return kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
+  end
+  -- Only a pad the live mission still has, and the save does not. Editor pads that are in the
+  -- save stay. A pad that is already gone from the snapshot is handled by seen and retired.
+  for _, obj in ipairs(world.objects or {}) do
+    if obj.coalition ~= "red" and (obj.farp or sparePad(obj.name, { category = obj.category, type = obj.type })) then
+      if not farpByName[obj.name] then drop[obj.name] = true end
+    end
+  end
   walkCountries(mission, function(_, country)
     for _, bucket in ipairs({ "vehicle", "ship", "static" }) do
       if country[bucket] and type(country[bucket].group) == "table" then
@@ -978,10 +998,6 @@ function miz.patch(mission, world)
   end)
   result.idMap = lowIds(mission)
 
-  local farpByName = {}
-  for _, rec in ipairs(world.farps or {}) do
-    if type(rec.name) == "string" then farpByName[rec.name] = rec end
-  end
   local function notePad(entry, name, coalition)
     local unit = padUnit(entry)
     if not unit then return end
