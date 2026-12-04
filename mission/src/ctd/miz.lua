@@ -961,6 +961,14 @@ function miz.patch(mission, world)
   for name in pairs(world.seen or {}) do
     if not alive[name] then drop[name] = true end
   end
+  -- A FARP pad cannot be deleted in a running mission, so it is still in the live snapshot.
+  -- Drop it anyway. A new FARP of the same name is written further down, at its new point.
+  for _, name in ipairs(world.retired or {}) do
+    if type(name) == "string" and name ~= "" then drop[name] = true end
+  end
+  for name, on in pairs(world.retired or {}) do
+    if on == true and type(name) == "string" then drop[name] = true end
+  end
   walkCountries(mission, function(_, country)
     for _, bucket in ipairs({ "vehicle", "ship", "static" }) do
       if country[bucket] and type(country[bucket].group) == "table" then
@@ -1014,7 +1022,7 @@ function miz.patch(mission, world)
     for _, unit in ipairs(obj.units or {}) do if unit.name then taken[unit.name] = true end end
   end
   for _, obj in ipairs(world.objects or {}) do
-    if type(obj.name) == "string" then
+    if type(obj.name) == "string" and not drop[obj.name] then
       local group = findGroup(mission, obj.name)
       if group then
         updateGroup(group, obj)

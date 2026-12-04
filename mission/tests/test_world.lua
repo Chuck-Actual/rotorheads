@@ -68,6 +68,24 @@ T.test("the hook can reassemble the world save from slices", function()
   T.eq(table.concat(parts), CTD.world._payload)
 end)
 
+T.test("world capture leaves a decommissioned pad out of the object list and names it for the export", function()
+  local w = T.fresh()
+  CTD.state.retiredPads = { ["static1-4"] = true }
+  w.dcs.snapshotGround = function()
+    return {
+      { name = "static1-4", kind = "static", x = 5, y = 5 },
+      { name = "Shed", kind = "static", x = 1, y = 2 },
+    }
+  end
+  T.ok(CTD.world.capture())
+  local names = {}
+  for _, obj in ipairs(CTD.state.world.objects) do names[obj.name] = true end
+  T.eq(names["static1-4"], nil)
+  T.eq(names["Shed"], true)
+  T.eq(CTD.state.world.seen["static1-4"], true)
+  T.eq(CTD.state.world.retired[1], "static1-4")
+end)
+
 T.test("world capture records a runtime Humvee and keeps the editor baseline", function()
   local w = T.fresh()
   local roster = {

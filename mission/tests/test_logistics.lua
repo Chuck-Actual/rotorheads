@@ -828,6 +828,7 @@ T.test("decommissioning a FARP removes the pad and places one crate", function()
   CTD.logistics.register("FARP OUTLAW", { x = 80000, y = 0 }, { built = true, label = "FARP OUTLAW" })
   CTD.state.padStock["FARP OUTLAW"] = { fuelKg = 2500, missiles = {}, granted = true }
   w.statics["FARP OUTLAW"] = { alive = true, typeName = "FARP", point = { x = 80000, y = 0 }, side = "blue" }
+  w.statics["static1-4"] = { alive = true, typeName = "FARP", point = { x = 80010, y = 0 }, side = "blue" }
   w.statics["FARP OUTLAW Tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80000, y = -70 }, side = "blue" }
   w.statics["editor tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80020, y = 0 }, side = "blue" }
   w.statics["Far crate"] = { alive = true, typeName = "container_cargo", point = { x = 90000, y = 0 }, side = "blue" }
@@ -859,7 +860,10 @@ T.test("decommissioning a FARP removes the pad and places one crate", function()
   T.eq(calls[1].drop, false)
   T.eq(CTD.state.farps["FARP OUTLAW"], nil)
   T.eq(CTD.state.padStock["FARP OUTLAW"], nil)
-  T.eq(CTD.logistics.farpNameInUse("FARP OUTLAW"), false)
+  T.eq(CTD.logistics.farpNameInUse("FARP OUTLAW"), true)
+  T.eq(CTD.state.retiredPads["FARP OUTLAW"], true)
+  T.eq(CTD.state.retiredPads["static1-4"], true)
+  T.eq(w.statics["static1-4"].alive, false)
   T.eq(w.statics["FARP OUTLAW"].alive, false)
   T.eq(w.statics["FARP OUTLAW Tent"].alive, false)
   T.eq(w.statics["editor tent"].alive, false)

@@ -702,7 +702,7 @@ function ctld.decommissionFarpNearby(inst, group, unit)
   local packed = CTD.logistics.decommissionFarp(farp.name)
   local label = packed and (packed.label or packed.name) or farp.name
   ctld.reply(group, string.format(
-    "%s packed. %d FARP crate%s on the ground. Load it and build it somewhere else, or return it to a logistics center or a FARP tent.",
+    "%s packed. %d FARP crate%s on the ground. The pad model stays until the next restart, then it is gone. Load the crate and build it somewhere else, or return it to a logistics center or a FARP tent.",
     label, count, count == 1 and " is" or "s are"))
   return true
 end

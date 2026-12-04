@@ -256,6 +256,20 @@ function dcs.destroyStatic(name)
   if s and s:isExist() then s:destroy() end
 end
 
+-- DCS does not remove a FARP model or its airbase when the static is destroyed. The call still
+-- drops dynamic slots on some builds. Neutral keeps it from being used as a blue spawn until
+-- the next mission file, which is what actually leaves the pad out.
+function dcs.silenceFarp(name)
+  if type(name) ~= "string" or name == "" or not Airbase or not Airbase.getByName then return end
+  local ok, base = pcall(Airbase.getByName, name)
+  if not ok or not base then return end
+  pcall(function()
+    if base.autoCapture then base:autoCapture(false) end
+    if base.setCoalition and coalition and coalition.side then base:setCoalition(coalition.side.NEUTRAL) end
+  end)
+  dcs.destroyStatic(name)
+end
+
 -- Units and groups ---------------------------------------------------------------
 
 local function unitInfo(u)

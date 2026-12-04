@@ -82,10 +82,27 @@ function logistics.farpCrateCount()
 end
 
 function logistics.farpNameInUse(label, except)
+  if type(label) == "string" and (CTD.state.retiredPads or {})[label] then return true end
   for _, farp in pairs(CTD.state.farps) do
     if farp ~= except and (farp.label == label or farp.name == label) then return true end
   end
   return false
+end
+
+function logistics.padIsTracked(name)
+  if type(name) ~= "string" or name == "" then return false end
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if farp.name == name or farp.label == name then return true end
+  end
+  return false
+end
+
+-- A name stays reserved until a later launch no longer has that pad. DCS will not delete it before then.
+function logistics.retirePadName(name)
+  if type(name) ~= "string" or name == "" then return end
+  if logistics.padIsTracked(name) then return end
+  CTD.state.retiredPads = CTD.state.retiredPads or {}
+  CTD.state.retiredPads[name] = true
 end
 
 -- One unused name from the bank. Decommissioning the FARP drops the record, which frees the name.
@@ -649,18 +666,36 @@ local function serviceBeside(farp, pieces)
   return extra
 end
 
+local function padsNear(farp)
+  local found = {}
+  if not CTD.dcs.staticObjects then return found end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
+    if pad and static.name and static.side ~= "red" and util.distance(static, farp) <= 80 then
+      found[#found + 1] = static.name
+    end
+  end
+  table.sort(found)
+  return found
+end
+
 -- Take the FARP out of the campaign and delete its pad and service pieces. The crate is CTLD's job.
--- The name goes into seen so the next campaign file drops the pad that was already written there.
+-- The pad model stays in this mission. Its name is reserved so the next campaign file leaves it out.
 function logistics.decommissionFarp(name)
   local farp = CTD.state.farps and CTD.state.farps[name]
   if not farp or farp.lc then return nil end
   local pieces = logistics.pieceNames(name)
+  if farp.label then pieces[farp.label] = true end
+  for _, padName in ipairs(padsNear(farp)) do pieces[padName] = true end
   for _, extra in ipairs(serviceBeside(farp, pieces)) do pieces[extra] = true end
   CTD.state.farps[name] = nil
   if CTD.state.padStock then CTD.state.padStock[name] = nil end
   local saved = CTD.state.world
   for pieceName in pairs(pieces) do forgetPiece(saved, pieceName) end
+  for pieceName in pairs(pieces) do logistics.retirePadName(pieceName) end
   for pieceName in pairs(pieces) do
+    if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(pieceName) end
     if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
     if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(pieceName) end
   end
@@ -1267,11 +1302,42 @@ function logistics.completeTransport(unitName)
   return n
 end
 
+-- Once a launch no longer contains the pad, its name can be used again.
+function logistics.releaseRetiredPads()
+  local retired = CTD.state.retiredPads
+  if type(retired) ~= "table" or not CTD.dcs.objectExists then return end
+  for name in pairs(retired) do
+    if not CTD.dcs.objectExists(name) then retired[name] = nil end
+  end
+end
+
+-- A pad left behind by an earlier decommission is not one of the FARPs in the save.
+-- Remember it so the campaign file being written leaves it out.
+function logistics.retireOrphanPads()
+  if not CTD.dcs.staticObjects then return {} end
+  local retired = {}
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    local kind = static.typeName or ""
+    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
+    local fatcow = type(static.name) == "string" and static.name:sub(1, 8) == "Fat Cow "
+    if pad and not fatcow and static.side ~= "red" and static.name and not logistics.padIsTracked(static.name) then
+      logistics.retirePadName(static.name)
+      if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(static.name) end
+      retired[#retired + 1] = static.name
+    end
+  end
+  table.sort(retired)
+  if #retired > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  return retired
+end
+
 function logistics.start()
   logistics.discoverPlaced()
   logistics.dropDeletedFarps()
   logistics.dropStackedFarps()
   logistics.discoverEditorPads()
+  logistics.releaseRetiredPads()
+  logistics.retireOrphanPads()
   logistics.assignFarpNames()
   logistics.clearCarriedStock()
   logistics.spawnPlayerMashes()

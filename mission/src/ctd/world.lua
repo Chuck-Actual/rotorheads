@@ -291,9 +291,15 @@ function world.capture()
     end
     state.baselineReady = true
   end
+  local retired = {}
+  for name in pairs(CTD.state.retiredPads or {}) do
+    if type(name) == "string" and name ~= "" then retired[name] = true end
+  end
   local objects = {}
   for _, obj in ipairs(roster) do
-    if not world.excluded(obj.name) then
+    -- A decommissioned pad stays in the live mission. Leaving it out of the save is what
+    -- makes the next campaign file drop it.
+    if not world.excluded(obj.name) and not retired[obj.name] then
       if world.farpOwned(obj.name) then obj.origin = "farp"
       elseif state.baseline[obj.name] then obj.origin = "baseline"
       else obj.origin = "runtime" end
@@ -304,6 +310,13 @@ function world.capture()
   state.objects = objects
   state.seen = state.seen or {}
   for _, obj in ipairs(objects) do state.seen[obj.name] = true end
+  local retiredNames = {}
+  for name in pairs(retired) do
+    state.seen[name] = true
+    retiredNames[#retiredNames + 1] = name
+  end
+  table.sort(retiredNames)
+  state.retired = retiredNames
   world.describeFarps(state)
   state.savedAt = CTD.dcs.wallclock()
   CTD.state.world = state

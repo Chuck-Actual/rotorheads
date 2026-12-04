@@ -355,6 +355,32 @@ T.test("a saved unit that died leaves the file, and so does its warehouse entry"
   T.eq(wh.warehouses[77], nil)
 end)
 
+T.test("a decommissioned FARP pad leaves the file even while the live snapshot still has it", function()
+  local miz = loadMiz()
+  local mission = sampleMission()
+  mission.coalition.blue.country[1].static = { group = {
+    { name = "static1-4", x = 1, y = 1, units = { { name = "static1-4", type = "FARP", category = "Heliports", unitId = 77, x = 1, y = 1 } } },
+    { name = "FARP SWITCHBLADE", x = 1, y = 2, units = { { name = "FARP SWITCHBLADE", type = "FARP", category = "Heliports", unitId = 78, x = 1, y = 2 } } },
+  } }
+  miz.patch(mission, {
+    baseline = {},
+    seen = {},
+    retired = { "static1-4", "FARP SWITCHBLADE" },
+    objects = {
+      { name = "static1-4", kind = "static", type = "FARP", category = "Heliports", x = 1, y = 1, coalition = "blue", country = 2, farp = true },
+      { name = "FARP SWITCHBLADE", kind = "static", type = "FARP", category = "Heliports", x = 1, y = 2, coalition = "blue", country = 2, farp = true },
+    },
+    farps = { { name = "FARP MUSTANG", x = 80000, y = 0, pending = true } },
+    farpServices = {},
+  })
+  local found = staticsNamed(mission)
+  T.eq(found["static1-4"], nil)
+  T.eq(found["FARP SWITCHBLADE"], nil)
+  T.eq(found["FARP MUSTANG"], 1)
+  local moved = staticsNamed(mission)["FARP MUSTANG#group"]
+  T.eq(moved.x, 80000)
+end)
+
 T.test("a living group in the file keeps its id and loses only its dead unit", function()
   local miz = loadMiz()
   local mission = sampleMission()
