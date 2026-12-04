@@ -1,7 +1,7 @@
-RH = RH or {}
+CTD = CTD or {}
 
 local util = {}
-RH.util = util
+CTD.util = util
 
 util.NM = 1852
 

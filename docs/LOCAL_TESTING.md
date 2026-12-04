@@ -55,11 +55,11 @@ reference for later.
 2. In the airfield's panel open the **Warehouse** / dynamic spawn settings: tick **Dynamic Spawn**
    (and **Allow hot start** if you like). Tick **Unlimited aircraft**, **Unlimited munitions** and
    **Unlimited fuel** for now.
-3. Place a circular **trigger zone** on the main apron named `RH_FARP_Bassel`, radius ~250 m.
+3. Place a circular **trigger zone** on the main apron named `CTD_FARP_Bassel`, radius ~250 m.
    Because it is within 1 NM of an airfield it becomes a **Logistics Center** (unlimited crates).
 4. Place a second trigger zone near the apron named `MASH Bassel`, radius ~100 m. This is your starting MASH
    for CSAR tests.
-5. Place a big trigger zone named `RH_BLUEZONE_West`, radius ~15 km, centred on the airfield (MASHes may only
+5. Place a big trigger zone named `CTD_BLUEZONE_West`, radius ~15 km, centred on the airfield (MASHes may only
    be built inside a blue zone).
 
 Do the same Dynamic Spawn ticking on any other airfield or FARP you want to spawn at. Blue airfields or FARPs
@@ -68,11 +68,11 @@ captured later keep the setting.
 ### 3b. A small red front about 20–30 km east
 
 1. **Factory**: two red static buildings (Structures → e.g. *Workshop A*) next to each other, country Russia.
-   Put a trigger zone `RH_FACTORY_Test` (~300 m) over them.
+   Put a trigger zone `CTD_FACTORY_Test` (~300 m) over them.
 2. **Outpost**: three red *Container red* statics together, ~10 km closer to the airfield than the factory.
-   Trigger zone `RH_OUTPOST_Test` (~100 m) over them.
-3. **Area of operations**: trigger zone `RH_AO_Test`, radius 3 km, near the outpost.
-4. **Red heli base** (for Mi-26 / Mi-28 launches): trigger zone `RH_REDHELI_East` somewhere behind the factory.
+   Trigger zone `CTD_OUTPOST_Test` (~100 m) over them.
+3. **Area of operations**: trigger zone `CTD_AO_Test`, radius 3 km, near the outpost.
+4. **Red heli base** (for Mi-26 / Mi-28 launches): trigger zone `CTD_REDHELI_East` somewhere behind the factory.
 
 ### 3c. Template groups (all with **Late Activation** ticked)
 
@@ -80,14 +80,14 @@ Place these anywhere out of the way. The names must match exactly.
 
 | Group name | Coalition / country | Contents |
 | --- | --- | --- |
-| `RH_TPL_RED_ARMOR` | Red / Russia | 2× T-72B |
-| `RH_TPL_RED_INF` | Red / Russia | 6× infantry AK |
-| `RH_TPL_RED_MI28` | Red / Russia | 1× Mi-28N (helicopter group) |
-| `RH_TPL_RED_MI26` | Red / Russia | 1× Mi-26 (helicopter group) |
-| `RH_TPL_BLUE_INF_STD_6` | Blue / USA | 6× infantry M4 |
-| `RH_TPL_DOWNED_PILOT` | Blue / USA | 1× infantry M4 |
-| `RH_TPL_BLUE_HMMWV_TOW` | Blue / USA | 1× HMMWV TOW |
-| `RH_TPL_BLUE_FARP_KIT` | Blue / USA | 1× HMMWV (placeholder, replaced by the FARP) |
+| `CTD_TPL_RED_ARMOR` | Red / Russia | 2× T-72B |
+| `CTD_TPL_RED_INF` | Red / Russia | 6× infantry AK |
+| `CTD_TPL_RED_MI28` | Red / Russia | 1× Mi-28N (helicopter group) |
+| `CTD_TPL_RED_MI26` | Red / Russia | 1× Mi-26 (helicopter group) |
+| `CTD_TPL_BLUE_INF_STD_6` | Blue / USA | 6× infantry M4 |
+| `CTD_TPL_DOWNED_PILOT` | Blue / USA | 1× infantry M4 |
+| `CTD_TPL_BLUE_HMMWV_TOW` | Blue / USA | 1× HMMWV TOW |
+| `CTD_TPL_BLUE_FARP_KIT` | Blue / USA | 1× HMMWV (placeholder, replaced by the FARP) |
 
 Anything the scripts need but you have not placed is skipped with a line in `dcs.log`, so the rest can come later.
 
@@ -99,7 +99,7 @@ Anything the scripts need but you have not placed is skipped with a line in `dcs
    ```
 2. **New** → type **ONCE**, name `Load Chuck's Thunderdome`. Condition **TIME MORE** `2`. Action **DO SCRIPT**, text:
    ```lua
-   RH_CONFIG_OVERRIDES = {
+   CTD_CONFIG_OVERRIDES = {
      outpost = { holdTimeMin = 60, holdTimeMax = 90 },
      factory = { reinforceInterval = 120, repairFlightInterval = 300 },
      redAir = { areaCooldown = 120, fighterCooldown = 120 },
@@ -137,7 +137,7 @@ Do these in order. Stop at the first one that fails and send me what happened (s
 | 5 | In a Chinook (6 internal crates): CTLD → Manage Crates → **Humvee TOW** → **1**. That loads four small CDS crates. Fly at least 300 m off the apron, drop them, then Manage Crates → Build while the four are within 50 m | A TOW HMMWV is built where the crates were. |
 | 6 | Place an F10 map marker with the text `-smoke,green` near you (within 15 km) | Green smoke appears at the marker. |
 | 7 | Fly towards the factory | At 5 km it is revealed on the F10 map. Red convoys drive from the factory to the AO. |
-| 8 | Destroy the three outpost containers (any attack helo) | A yellow zone appears and a Mi-28 launches from `RH_REDHELI_East`. |
+| 8 | Destroy the three outpost containers (any attack helo) | A yellow zone appears and a Mi-28 launches from `CTD_REDHELI_East`. |
 | 9 | Unload your 6 troops in the yellow zone after clearing the red units | Zone turns blue; after 60–90 s the outpost is captured. |
 | 10 | Spawn an **AH-64D** or **Ka-50**, crash or eject | `-lives` shows 2. A downed pilot appears (F10 → Other → CSAR). |
 | 11 | Rescue that pilot in a UH-1H and land at the MASH / airfield | Message that the life was restored; `-lives` shows 3 again. |

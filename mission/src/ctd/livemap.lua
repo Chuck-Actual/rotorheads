@@ -1,15 +1,15 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- Writes Saved Games\DCS\thunderdome\livemap.json for the live map web app.
 -- Red units only appear once a blue unit has been near them, and spotted positions linger for 30 minutes
 -- so that resupply routes show up as trails, like on the original live map.
 local livemap = { sightings = {}, sightingTTL = 1800, spotRange = 6000 }
-RH.livemap = livemap
+CTD.livemap = livemap
 
 local function ll(point)
-  local lat, lon = RH.dcs.toLatLon(point)
+  local lat, lon = CTD.dcs.toLatLon(point)
   return math.floor(lat * 1e5 + 0.5) / 1e5, math.floor(lon * 1e5 + 0.5) / 1e5
 end
 
@@ -19,10 +19,10 @@ local function withLL(t, point)
 end
 
 function livemap.recordSightings(now)
-  local blue = RH.dcs.unitsInRadius("blue", nil, nil)
+  local blue = CTD.dcs.unitsInRadius("blue", nil, nil)
   local seen = {}
   for _, b in ipairs(blue) do
-    for _, r in ipairs(RH.dcs.groundUnitsInRadius("red", b.pos, livemap.spotRange)) do
+    for _, r in ipairs(CTD.dcs.groundUnitsInRadius("red", b.pos, livemap.spotRange)) do
       if not seen[r.name] then
         seen[r.name] = true
         local key = string.format("%s@%d:%d", r.name, math.floor(r.pos.x / 500), math.floor(r.pos.y / 500))
@@ -36,61 +36,61 @@ function livemap.recordSightings(now)
 end
 
 function livemap.snapshot()
-  local now = RH.dcs.wallclock()
+  local now = CTD.dcs.wallclock()
   livemap.recordSightings(now)
   local snap = {
-    campaign = RH.config.campaignName,
-    theatre = RH.dcs.theatre(),
+    campaign = CTD.config.campaignName,
+    theatre = CTD.dcs.theatre(),
     generatedAt = now,
-    missionTime = math.floor(RH.dcs.now()),
-    timeOfDay = math.floor(RH.dcs.absTime() % 86400),
-    restartIn = math.max(0, math.floor(RH.config.restartHours * 3600 - RH.dcs.now())),
+    missionTime = math.floor(CTD.dcs.now()),
+    timeOfDay = math.floor(CTD.dcs.absTime() % 86400),
+    restartIn = math.max(0, math.floor(CTD.config.restartHours * 3600 - CTD.dcs.now())),
     factories = {}, outposts = {}, farps = {}, mashes = {}, blueZones = {},
     threats = {}, redAir = {}, players = {}, csar = {}, marks = {}, convoy = nil,
   }
 
-  for _, f in ipairs(RH.factories and RH.factories.list or {}) do
-    local status = RH.factories.status(f)
+  for _, f in ipairs(CTD.factories and CTD.factories.list or {}) do
+    local status = CTD.factories.status(f)
     if f.revealed or status ~= "active" then
       table.insert(snap.factories, withLL({ name = f.label, status = status }, f.point))
     end
   end
-  for _, o in ipairs(RH.outposts and RH.outposts.list or {}) do
+  for _, o in ipairs(CTD.outposts and CTD.outposts.list or {}) do
     table.insert(snap.outposts, withLL({
-      name = o.label, status = RH.outposts.status(o), color = o.color, radius = RH.config.outpost.contestedRadius,
+      name = o.label, status = CTD.outposts.status(o), color = o.color, radius = CTD.config.outpost.contestedRadius,
     }, o.point))
   end
-  for _, farp in ipairs(RH.logistics.farps()) do
+  for _, farp in ipairs(CTD.logistics.farps()) do
     table.insert(snap.farps, withLL({ name = farp.name, lc = farp.lc, crates = farp.crates, built = farp.built }, farp))
   end
-  for _, name in ipairs(util.keys(RH.state.mashes)) do
-    local m = RH.state.mashes[name]
-    table.insert(snap.mashes, withLL({ name = name, patients = m.patients, capacity = RH.config.mash.capacity }, m))
+  for _, name in ipairs(util.keys(CTD.state.mashes)) do
+    local m = CTD.state.mashes[name]
+    table.insert(snap.mashes, withLL({ name = name, patients = m.patients, capacity = CTD.config.mash.capacity }, m))
   end
-  for _, z in ipairs(RH.logistics.blueZones()) do
+  for _, z in ipairs(CTD.logistics.blueZones()) do
     table.insert(snap.blueZones, withLL({ name = z.name, radius = z.radius }, z.point))
   end
   for _, s in pairs(livemap.sightings) do
     table.insert(snap.threats, withLL({ kind = s.aa and "aa" or "ground", type = s.typeName, age = now - s.seenAt }, s.pos))
   end
-  for _, a in ipairs(RH.dcs.redAircraft()) do
+  for _, a in ipairs(CTD.dcs.redAircraft()) do
     table.insert(snap.redAir, withLL({ kind = a.kind, type = a.typeName, heading = a.heading }, a.pos))
   end
-  for _, p in ipairs(RH.dcs.players()) do
+  for _, p in ipairs(CTD.dcs.players()) do
     table.insert(snap.players, withLL({
       name = p.name, type = p.typeName, coalition = p.coalition, heading = p.heading, altitude = p.altitude,
-      lives = RH.lives and not RH.lives.isUnlimited(p.typeName) and RH.lives.remaining(p.name) or nil,
+      lives = CTD.lives and not CTD.lives.isUnlimited(p.typeName) and CTD.lives.remaining(p.name) or nil,
     }, p.pos))
   end
-  for _, c in ipairs(RH.csar and RH.csar.list() or {}) do
+  for _, c in ipairs(CTD.csar and CTD.csar.list() or {}) do
     table.insert(snap.csar, withLL({ name = c.name, description = c.description }, c.pos))
   end
-  for _, m in ipairs(RH.dcs.marks()) do
+  for _, m in ipairs(CTD.dcs.marks()) do
     table.insert(snap.marks, withLL({ text = m.text }, m.pos))
   end
-  local c = RH.convoy and RH.convoy.active
+  local c = CTD.convoy and CTD.convoy.active
   if c then
-    local pos = RH.dcs.groupPosition(c.trucks)
+    local pos = CTD.dcs.groupPosition(c.trucks)
     if pos then
       snap.convoy = withLL({ from = c.origin, to = c.destination, underAttack = c.halted }, pos)
     end
@@ -100,12 +100,12 @@ end
 
 function livemap.export()
   local snap = livemap.snapshot()
-  RH.dcs.writeFile(RH.persistence.path("livemap.json"), util.toJSON(snap))
+  CTD.dcs.writeFile(CTD.persistence.path("livemap.json"), util.toJSON(snap))
   return snap
 end
 
 function livemap.start()
-  RH.every(RH.config.liveMapInterval, livemap.export, 20)
+  CTD.every(CTD.config.liveMapInterval, livemap.export, 20)
 end
 
 return livemap

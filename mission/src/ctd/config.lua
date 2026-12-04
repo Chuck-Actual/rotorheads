@@ -1,7 +1,7 @@
-RH = RH or {}
+CTD = CTD or {}
 
 -- Every tunable number in the campaign lives here. Values are the campaign defaults.
-RH.config = {
+CTD.config = {
   campaignName = "Chuck's Thunderdome",
 
   -- Folder under Saved Games\DCS\ that holds save files and the live map export.
@@ -15,32 +15,32 @@ RH.config = {
 
   -- Mission Editor naming conventions. See docs/MISSION_EDITOR.md.
   prefixes = {
-    factory = "RH_FACTORY_",
-    outpost = "RH_OUTPOST_",
-    area = "RH_AO_",
-    redHeliBase = "RH_REDHELI_",
-    redAirBase = "RH_REDAIR_",
-    blueZone = "RH_BLUEZONE_",
-    farp = "RH_FARP_",
+    factory = "CTD_FACTORY_",
+    outpost = "CTD_OUTPOST_",
+    area = "CTD_AO_",
+    redHeliBase = "CTD_REDHELI_",
+    redAirBase = "CTD_REDAIR_",
+    blueZone = "CTD_BLUEZONE_",
+    farp = "CTD_FARP_",
     mash = "MASH",
-    convoyRoute = "RH_CONVOY_",
-    paraZone = "RH_PARA_",
-    redTemplate = "RH_TPL_RED_",
-    blueTemplate = "RH_TPL_BLUE_",
+    convoyRoute = "CTD_CONVOY_",
+    paraZone = "CTD_PARA_",
+    redTemplate = "CTD_TPL_RED_",
+    blueTemplate = "CTD_TPL_BLUE_",
     playerHelos = "",
   },
 
   templates = {
-    reinforcements = { "RH_TPL_RED_ARMOR", "RH_TPL_RED_IFV", "RH_TPL_RED_AAA", "RH_TPL_RED_SAM", "RH_TPL_RED_APC", "RH_TPL_RED_ARTY" },
-    garrison = { "RH_TPL_RED_ARMOR", "RH_TPL_RED_IFV", "RH_TPL_RED_AAA", "RH_TPL_RED_APC", "RH_TPL_RED_INF" },
-    paratroopers = { "RH_TPL_RED_PARA_RPG", "RH_TPL_RED_PARA_MANPADS" },
-    repairHelo = "RH_TPL_RED_MI26",
-    attackHelo = "RH_TPL_RED_MI28",
-    fighters = { "RH_TPL_RED_MIG29", "RH_TPL_RED_F4" },
-    factoryTroops = "RH_TPL_RED_INF",
-    convoyTruck = "RH_TPL_CONVOY_TRUCK",
-    convoyEscort = "RH_TPL_CONVOY_ESCORT",
-    insurgents = { "RH_TPL_RED_INSURGENT_TECH", "RH_TPL_RED_INSURGENT_INF" },
+    reinforcements = { "CTD_TPL_RED_ARMOR", "CTD_TPL_RED_IFV", "CTD_TPL_RED_AAA", "CTD_TPL_RED_SAM", "CTD_TPL_RED_APC", "CTD_TPL_RED_ARTY" },
+    garrison = { "CTD_TPL_RED_ARMOR", "CTD_TPL_RED_IFV", "CTD_TPL_RED_AAA", "CTD_TPL_RED_APC", "CTD_TPL_RED_INF" },
+    paratroopers = { "CTD_TPL_RED_PARA_RPG", "CTD_TPL_RED_PARA_MANPADS" },
+    repairHelo = "CTD_TPL_RED_MI26",
+    attackHelo = "CTD_TPL_RED_MI28",
+    fighters = { "CTD_TPL_RED_MIG29", "CTD_TPL_RED_F4" },
+    factoryTroops = "CTD_TPL_RED_INF",
+    convoyTruck = "CTD_TPL_CONVOY_TRUCK",
+    convoyEscort = "CTD_TPL_CONVOY_ESCORT",
+    insurgents = { "CTD_TPL_RED_INSURGENT_TECH", "CTD_TPL_RED_INSURGENT_INF" },
   },
 
   factory = {
@@ -191,20 +191,20 @@ RH.config = {
   -- Troop squads. Bigger squads only appear usable to airframes that can carry them (CTLD enforces trooplimit).
   -- Each entry needs a late-activated blue infantry group in the Mission Editor with the template name.
   troops = {
-    { name = "Standard (12)", template = "RH_TPL_BLUE_INF_STD_12", size = 12, subcat = "Infantry" },
-    { name = "Standard (6)", template = "RH_TPL_BLUE_INF_STD_6", size = 6, subcat = "Infantry" },
-    { name = "Anti-Tank (12)", template = "RH_TPL_BLUE_INF_AT_12", size = 12, subcat = "Anti-Tank" },
-    { name = "Anti-Tank (6)", template = "RH_TPL_BLUE_INF_AT_6", size = 6, subcat = "Anti-Tank" },
-    { name = "Anti-Tank (2)", template = "RH_TPL_BLUE_INF_AT_2", size = 2, subcat = "Anti-Tank" },
-    { name = "Anti-Air (12)", template = "RH_TPL_BLUE_INF_AA_12", size = 12, subcat = "Anti-Air" },
-    { name = "Anti-Air (6)", template = "RH_TPL_BLUE_INF_AA_6", size = 6, subcat = "Anti-Air" },
-    { name = "Anti-Air (2)", template = "RH_TPL_BLUE_INF_AA_2", size = 2, subcat = "Anti-Air" },
-    { name = "Mortar (10)", template = "RH_TPL_BLUE_INF_MORTAR_10", size = 10, subcat = "Mortar" },
-    { name = "Mortar (6)", template = "RH_TPL_BLUE_INF_MORTAR_6", size = 6, subcat = "Mortar" },
-    { name = "JTAC (6)", template = "RH_TPL_BLUE_INF_JTAC_6", size = 6, subcat = "JTAC" },
-    { name = "JTAC (2)", template = "RH_TPL_BLUE_INF_JTAC_2", size = 2, subcat = "JTAC" },
-    { name = "Special Ops (6)", template = "RH_TPL_BLUE_INF_SOF_6", size = 6, subcat = "Special Ops" },
-    { name = "Special Ops (4)", template = "RH_TPL_BLUE_INF_SOF_4", size = 4, subcat = "Special Ops" },
+    { name = "Standard (12)", template = "CTD_TPL_BLUE_INF_STD_12", size = 12, subcat = "Infantry" },
+    { name = "Standard (6)", template = "CTD_TPL_BLUE_INF_STD_6", size = 6, subcat = "Infantry" },
+    { name = "Anti-Tank (12)", template = "CTD_TPL_BLUE_INF_AT_12", size = 12, subcat = "Anti-Tank" },
+    { name = "Anti-Tank (6)", template = "CTD_TPL_BLUE_INF_AT_6", size = 6, subcat = "Anti-Tank" },
+    { name = "Anti-Tank (2)", template = "CTD_TPL_BLUE_INF_AT_2", size = 2, subcat = "Anti-Tank" },
+    { name = "Anti-Air (12)", template = "CTD_TPL_BLUE_INF_AA_12", size = 12, subcat = "Anti-Air" },
+    { name = "Anti-Air (6)", template = "CTD_TPL_BLUE_INF_AA_6", size = 6, subcat = "Anti-Air" },
+    { name = "Anti-Air (2)", template = "CTD_TPL_BLUE_INF_AA_2", size = 2, subcat = "Anti-Air" },
+    { name = "Mortar (10)", template = "CTD_TPL_BLUE_INF_MORTAR_10", size = 10, subcat = "Mortar" },
+    { name = "Mortar (6)", template = "CTD_TPL_BLUE_INF_MORTAR_6", size = 6, subcat = "Mortar" },
+    { name = "JTAC (6)", template = "CTD_TPL_BLUE_INF_JTAC_6", size = 6, subcat = "JTAC" },
+    { name = "JTAC (2)", template = "CTD_TPL_BLUE_INF_JTAC_2", size = 2, subcat = "JTAC" },
+    { name = "Special Ops (6)", template = "CTD_TPL_BLUE_INF_SOF_6", size = 6, subcat = "Special Ops" },
+    { name = "Special Ops (4)", template = "CTD_TPL_BLUE_INF_SOF_4", size = 4, subcat = "Special Ops" },
   },
 
   -- Ground model for every CTLD crate. This is the C-130J CDS box, the one a Hercules loads 22 of.
@@ -215,62 +215,62 @@ RH.config = {
   -- Testing override. Set this to nil to use the crate counts on each vehicle again.
   testVehicleCrates = 1,
   vehicles = {
-    { name = "M1045 HMMWV TOW", template = "RH_TPL_BLUE_HMMWV_TOW", crates = 4, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
-    { name = "M1043 HMMWV MG", template = "RH_TPL_BLUE_HMMWV_MG", crates = 2, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
-    { name = "MaxxPro MRAP", template = "RH_TPL_BLUE_MAXXPRO", crates = 3, mass = 500, subcat = "ATV - HMMV - MRAP VEHICLES" },
-    { name = "HMMWV M1025 JTAC", template = "RH_TPL_BLUE_HMMWV_JTAC", crates = 3, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
+    { name = "M1045 HMMWV TOW", template = "CTD_TPL_BLUE_HMMWV_TOW", crates = 4, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
+    { name = "M1043 HMMWV MG", template = "CTD_TPL_BLUE_HMMWV_MG", crates = 2, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
+    { name = "MaxxPro MRAP", template = "CTD_TPL_BLUE_MAXXPRO", crates = 3, mass = 500, subcat = "ATV - HMMV - MRAP VEHICLES" },
+    { name = "HMMWV M1025 JTAC", template = "CTD_TPL_BLUE_HMMWV_JTAC", crates = 3, mass = 300, subcat = "ATV - HMMV - MRAP VEHICLES" },
 
-    { name = "M1A2C SEPV3", template = "RH_TPL_BLUE_ABRAMS", crates = 11, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
-    { name = "CHIEFTAIN MK3", template = "RH_TPL_BLUE_CHIEFTAIN", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
-    { name = "MERKAVA MK4", template = "RH_TPL_BLUE_MERKAVA", crates = 12, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
-    { name = "LECLERC", template = "RH_TPL_BLUE_LECLERC", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
-    { name = "LEOPARD 1A3", template = "RH_TPL_BLUE_LEO1", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
-    { name = "LEOPARD 2", template = "RH_TPL_BLUE_LEO2", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "M1A2C SEPV3", template = "CTD_TPL_BLUE_ABRAMS", crates = 11, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "CHIEFTAIN MK3", template = "CTD_TPL_BLUE_CHIEFTAIN", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "MERKAVA MK4", template = "CTD_TPL_BLUE_MERKAVA", crates = 12, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "LECLERC", template = "CTD_TPL_BLUE_LECLERC", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "LEOPARD 1A3", template = "CTD_TPL_BLUE_LEO1", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
+    { name = "LEOPARD 2", template = "CTD_TPL_BLUE_LEO2", crates = 10, mass = 2000, subcat = "HEAVY ARMOURED VEHICLES" },
 
-    { name = "IFV M2A2 Bradley", template = "RH_TPL_BLUE_BRADLEY", crates = 7, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "LAV-25", template = "RH_TPL_BLUE_LAV25", crates = 4, mass = 1200, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "MARDER", template = "RH_TPL_BLUE_MARDER", crates = 4, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "VAB MEPHISTO", template = "RH_TPL_BLUE_VAB", crates = 6, mass = 1200, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "TPZ FUCHS", template = "RH_TPL_BLUE_FUCHS", crates = 3, mass = 1000, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "AAV7", template = "RH_TPL_BLUE_AAV7", crates = 5, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "M1126 Stryker ICV", template = "RH_TPL_BLUE_STRYKER", crates = 4, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
-    { name = "M1128 Stryker MGS", template = "RH_TPL_BLUE_STRYKER_MGS", crates = 5, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "IFV M2A2 Bradley", template = "CTD_TPL_BLUE_BRADLEY", crates = 7, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "LAV-25", template = "CTD_TPL_BLUE_LAV25", crates = 4, mass = 1200, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "MARDER", template = "CTD_TPL_BLUE_MARDER", crates = 4, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "VAB MEPHISTO", template = "CTD_TPL_BLUE_VAB", crates = 6, mass = 1200, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "TPZ FUCHS", template = "CTD_TPL_BLUE_FUCHS", crates = 3, mass = 1000, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "AAV7", template = "CTD_TPL_BLUE_AAV7", crates = 5, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "M1126 Stryker ICV", template = "CTD_TPL_BLUE_STRYKER", crates = 4, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
+    { name = "M1128 Stryker MGS", template = "CTD_TPL_BLUE_STRYKER_MGS", crates = 5, mass = 1500, subcat = "LIGHT ARMOURED VEHICLES" },
 
-    { name = "C-RAM", template = "RH_TPL_BLUE_CRAM", crates = 9, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
-    { name = "M6 LINEBACKER", template = "RH_TPL_BLUE_LINEBACKER", crates = 8, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
-    { name = "VULCAN M163", template = "RH_TPL_BLUE_VULCAN", crates = 5, mass = 1200, subcat = "ANTI-AIR SHORT RANGE" },
-    { name = "GEPARD", template = "RH_TPL_BLUE_GEPARD", crates = 6, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
-    { name = "ZU-23 AA GUN", template = "RH_TPL_BLUE_ZU23", crates = 3, mass = 800, subcat = "ANTI-AIR SHORT RANGE" },
-    { name = "M1097 AVENGER", template = "RH_TPL_BLUE_AVENGER", crates = 4, mass = 1200, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "C-RAM", template = "CTD_TPL_BLUE_CRAM", crates = 9, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "M6 LINEBACKER", template = "CTD_TPL_BLUE_LINEBACKER", crates = 8, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "VULCAN M163", template = "CTD_TPL_BLUE_VULCAN", crates = 5, mass = 1200, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "GEPARD", template = "CTD_TPL_BLUE_GEPARD", crates = 6, mass = 1500, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "ZU-23 AA GUN", template = "CTD_TPL_BLUE_ZU23", crates = 3, mass = 800, subcat = "ANTI-AIR SHORT RANGE" },
+    { name = "M1097 AVENGER", template = "CTD_TPL_BLUE_AVENGER", crates = 4, mass = 1200, subcat = "ANTI-AIR SHORT RANGE" },
 
-    { name = "NASAMS 2 CP", template = "RH_TPL_BLUE_NASAMS_C2", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "NASAMS LN B", template = "RH_TPL_BLUE_NASAMS_LNB", crates = 8, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "NASAMS LN C", template = "RH_TPL_BLUE_NASAMS_LNC", crates = 9, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "NASAMS RADAR", template = "RH_TPL_BLUE_NASAMS_RADAR", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "ROLAND ADS", template = "RH_TPL_BLUE_ROLAND", crates = 8, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "ROLAND RADAR", template = "RH_TPL_BLUE_ROLAND_RADAR", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
-    { name = "HAWK SITE", template = "RH_TPL_BLUE_HAWK", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "NASAMS 2 CP", template = "CTD_TPL_BLUE_NASAMS_C2", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "NASAMS LN B", template = "CTD_TPL_BLUE_NASAMS_LNB", crates = 8, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "NASAMS LN C", template = "CTD_TPL_BLUE_NASAMS_LNC", crates = 9, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "NASAMS RADAR", template = "CTD_TPL_BLUE_NASAMS_RADAR", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "ROLAND ADS", template = "CTD_TPL_BLUE_ROLAND", crates = 8, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "ROLAND RADAR", template = "CTD_TPL_BLUE_ROLAND_RADAR", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
+    { name = "HAWK SITE", template = "CTD_TPL_BLUE_HAWK", crates = 6, mass = 1500, subcat = "ANTI-AIR LONG RANGE" },
 
-    { name = "L118", template = "RH_TPL_BLUE_L118", crates = 7, mass = 1500, subcat = "ARTILLERY" },
-    { name = "T155 FIRTINA", template = "RH_TPL_BLUE_FIRTINA", crates = 9, mass = 2000, subcat = "ARTILLERY" },
-    { name = "M109 PALADIN", template = "RH_TPL_BLUE_M109", crates = 8, mass = 1500, subcat = "ARTILLERY" },
+    { name = "L118", template = "CTD_TPL_BLUE_L118", crates = 7, mass = 1500, subcat = "ARTILLERY" },
+    { name = "T155 FIRTINA", template = "CTD_TPL_BLUE_FIRTINA", crates = 9, mass = 2000, subcat = "ARTILLERY" },
+    { name = "M109 PALADIN", template = "CTD_TPL_BLUE_M109", crates = 8, mass = 1500, subcat = "ARTILLERY" },
 
-    { name = "M939 SUPPORT TRUCK", template = "RH_TPL_BLUE_AMMO", crates = 4, mass = 1000, subcat = "SUPPORT AND SUPPLIES" },
-    { name = "M1083 SUPPORT TRUCK", template = "RH_TPL_BLUE_M1083", crates = 4, mass = 1000, subcat = "SUPPORT AND SUPPLIES" },
-    { name = "M978 FUEL TANKER", template = "RH_TPL_BLUE_FUEL", crates = 4, mass = 1500, subcat = "SUPPORT AND SUPPLIES" },
+    { name = "M939 SUPPORT TRUCK", template = "CTD_TPL_BLUE_AMMO", crates = 4, mass = 1000, subcat = "SUPPORT AND SUPPLIES" },
+    { name = "M1083 SUPPORT TRUCK", template = "CTD_TPL_BLUE_M1083", crates = 4, mass = 1000, subcat = "SUPPORT AND SUPPLIES" },
+    { name = "M978 FUEL TANKER", template = "CTD_TPL_BLUE_FUEL", crates = 4, mass = 1500, subcat = "SUPPORT AND SUPPLIES" },
   },
 
   -- Construction kits. These templates are placeholders: the script replaces them with the real structure.
   kits = {
-    farp = { name = "FARP Crate", template = "RH_TPL_BLUE_FARP_KIT" },
-    mash = { name = "MASH Crate", template = "RH_TPL_BLUE_MASH_KIT" },
-    outpost = { name = "OUTPOST", template = "RH_TPL_BLUE_OUTPOST_KIT", crates = 4, mass = 800 },
-    uhRepair = { name = "UH Repair kit", template = "RH_TPL_BLUE_UHREPAIR_KIT", crates = 1, mass = 300, lifetime = 1800 },
+    farp = { name = "FARP Crate", template = "CTD_TPL_BLUE_FARP_KIT" },
+    mash = { name = "MASH Crate", template = "CTD_TPL_BLUE_MASH_KIT" },
+    outpost = { name = "OUTPOST", template = "CTD_TPL_BLUE_OUTPOST_KIT", crates = 4, mass = 800 },
+    uhRepair = { name = "UH Repair kit", template = "CTD_TPL_BLUE_UHREPAIR_KIT", crates = 1, mass = 300, lifetime = 1800 },
     -- One physical general-supply crate. Returned at a FARP tent it adds `worth` to that FARP's count.
     -- The logistics menu offers batches of 1, 5, and 10 of these crates. Logistics Centers only.
     -- This template must stay different from the FARP kit. CTLD tells crates apart by template, and Build
     -- must not turn a general-supply drop into a new FARP.
-    generalSupply = { name = "General supply", template = "RH_TPL_BLUE_SUPPLY", worth = 5, batches = { 1, 5, 10 }, mass = 400 },
+    generalSupply = { name = "General supply", template = "CTD_TPL_BLUE_SUPPLY", worth = 5, batches = { 1, 5, 10 }, mass = 400 },
   },
 
   -- Troops weigh 100 kg each (wiki). Internal crate counts are the wiki "Carry Capacity" table.
@@ -298,7 +298,7 @@ RH.config = {
   },
 }
 
--- Optional overrides: define RH_CONFIG_OVERRIDES in a DO SCRIPT trigger that runs before thunderdome.lua.
+-- Optional overrides: define CTD_CONFIG_OVERRIDES in a DO SCRIPT trigger that runs before thunderdome.lua.
 local function merge(into, from)
   for k, v in pairs(from) do
     if type(v) == "table" and type(into[k]) == "table" and #v == 0 then
@@ -308,6 +308,6 @@ local function merge(into, from)
     end
   end
 end
-if type(RH_CONFIG_OVERRIDES) == "table" then merge(RH.config, RH_CONFIG_OVERRIDES) end
+if type(CTD_CONFIG_OVERRIDES) == "table" then merge(CTD.config, CTD_CONFIG_OVERRIDES) end
 
-return RH.config
+return CTD.config

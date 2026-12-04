@@ -1,12 +1,12 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- MOOSE CSAR setup plus the campaign extras: lives returned on rescue, MASH capacity of 30,
 -- MASH -> airfield transport tasks, stranded-crew CSARs, the -extract marker, and a no-spawn
 -- block around FARPs and airfields so a crash on a pad does not leave a pilot on it.
 local csar = { instance = nil, manifests = {}, duty = {} }
-RH.csar = csar
+CTD.csar = csar
 
 local function pilotRecord(groupName)
   if not csar.instance then return nil end
@@ -20,30 +20,30 @@ function csar.isDownedPilot(groupName)
 end
 
 function csar.create()
-  local inst = CSAR:New(coalition.side.BLUE, "RH_TPL_DOWNED_PILOT", "RH CSAR")
+  local inst = CSAR:New(coalition.side.BLUE, "CTD_TPL_DOWNED_PILOT", "CTD CSAR")
   inst.useprefix = false
   -- An airfield landing must not drop the pilot. Only the MASH zone does that.
   inst.allowFARPRescue = false
-  inst.mashprefix = { RH.config.prefixes.mash }
+  inst.mashprefix = { CTD.config.prefixes.mash }
   inst.pilotRuntoExtractPoint = true
-  inst.extractDistance = RH.config.csar.landRadius
+  inst.extractDistance = CTD.config.csar.landRadius
   -- The pilot has to reach the helicopter. Landing on top of him no longer skips the run.
   inst.loadDistance = 30
-  inst.FARPRescueDistance = RH.config.mash.radius
+  inst.FARPRescueDistance = CTD.config.mash.radius
   inst.immortalcrew = true
   inst.invisiblecrew = false
-  inst.PilotWeight = RH.config.troopWeight
+  inst.PilotWeight = CTD.config.troopWeight
   inst.coordtype = 2
   inst.enableForAI = false
   inst.csarOncrash = true
   inst.autosmoke = false
   inst.EnableMenuSmokeMASH = true
-  inst.enableLoadSave = RH.dcs.filesEnabled()
-  inst.saveinterval = RH.config.saveInterval
-  inst.filepath = RH.dcs.saveDir()
+  inst.enableLoadSave = CTD.dcs.filesEnabled()
+  inst.saveinterval = CTD.config.saveInterval
+  inst.filepath = CTD.dcs.saveDir()
   inst.filename = "csar.csv"
 
-  for typeName, a in pairs(RH.config.airframes) do
+  for typeName, a in pairs(CTD.config.airframes) do
     CSAR.AircraftType[typeName] = a.csar
   end
 
@@ -64,7 +64,7 @@ function csar.installHooks(inst)
     leader:RouteToVec2(destination:GetVec2(), 8)
   end
   function inst:_CheckCloseWoundedGroup(distance, heliUnit, heliName, woundedGroup, woundedGroupName)
-    if heliUnit:InAir() or distance > RH.config.csar.landRadius then return false end
+    if heliUnit:InAir() or distance > CTD.config.csar.landRadius then return false end
     local key = heliName .. "_" .. woundedGroupName
     if csar.runs[key] then return false end
     local _, pilot = self:_CheckNameInDownedPilots(woundedGroupName)
@@ -78,7 +78,7 @@ function csar.installHooks(inst)
     csar.spawnSerial = csar.spawnSerial + 1
     if point and point.IsSurfaceTypeWater and (point:IsSurfaceTypeWater() or wetfeet) then point.y = 0 end
     local template = (self.usewetfeet and wetfeet) and self.wetfeettemplate or self.template
-    local alias = string.format("RH Pilot %d", csar.spawnSerial)
+    local alias = string.format("CTD Pilot %d", csar.spawnSerial)
     local group = SPAWN:NewWithAlias(template, alias):InitCoalition(self.coalition):InitCountry(country):InitDelayOff():SpawnFromCoordinate(point)
     return group, alias
   end
@@ -94,7 +94,7 @@ function csar.installHooks(inst)
     if not onboard or not onboard[groupname] then return end
     -- InAir() without an argument treats a helicopter under 60 m as landed. That dropped the pilots
     -- while still flying into the zone. DCS inAir() is false only when the wheels are on the ground.
-    if csar.onGround(heli) and RH.logistics.mashAt(heli:GetVec2(), RH.config.mash.radius) then
+    if csar.onGround(heli) and CTD.logistics.mashAt(heli:GetVec2(), CTD.config.mash.radius) then
       self:_RescuePilots(heli)
       return
     end
@@ -113,7 +113,7 @@ function csar.installHooks(inst)
     if csar.isSpawnEvent(event) and csar.eventIsAircraft(event) and where then
       local who = player or "A pilot"
       local place = where == "airfield" and "an airfield" or "a FARP"
-      RH.dcs.message("blue", string.format("No CSAR. %s went down at %s.", who, place), 12)
+      CTD.dcs.message("blue", string.format("No CSAR. %s went down at %s.", who, place), 12)
       csar.clearBlocked()
       return
     end
@@ -203,13 +203,13 @@ function csar.installHooks(inst)
     local manifest = csar.manifests[HeliName] or {}
     csar.manifests[HeliName] = nil
     local pos = HeliUnit and HeliUnit:GetVec2()
-    local mashName = pos and RH.logistics.mashAt(pos, RH.config.mash.radius)
+    local mashName = pos and CTD.logistics.mashAt(pos, CTD.config.mash.radius)
     if mashName then
-      RH.logistics.admitPatients(mashName, #manifest)
+      CTD.logistics.admitPatients(mashName, #manifest)
       csar.refreshMashAvailability()
     end
     for _, player in ipairs(manifest) do
-      if player and RH.state.lives[player] then RH.lives.restore(player, 1) end
+      if player and CTD.state.lives[player] then CTD.lives.restore(player, 1) end
     end
   end
 
@@ -217,21 +217,21 @@ function csar.installHooks(inst)
   local function sweepPads()
     local n = csar.clearBlocked()
     if n > 0 then
-      RH.dcs.message("blue", string.format("Removed %d downed pilot%s from FARP pads and airfields.", n, n == 1 and "" or "s"), 15)
+      CTD.dcs.message("blue", string.format("Removed %d downed pilot%s from FARP pads and airfields.", n, n == 1 and "" or "s"), 15)
     end
-    RH.after(30, sweepPads)
+    CTD.after(30, sweepPads)
   end
-  RH.after(12, sweepPads)
+  CTD.after(12, sweepPads)
 end
 
 -- A full MASH stops accepting rescues until a transport task empties it.
 function csar.refreshMashAvailability()
   local inst = csar.instance
   if not inst or not inst.mash then return end
-  for name in pairs(RH.state.mashes) do
+  for name in pairs(CTD.state.mashes) do
     local group = GROUP:FindByName(name)
     if group then
-      if RH.logistics.mashFull(name) then
+      if CTD.logistics.mashFull(name) then
         inst.mash:Remove(name, true)
       else
         inst.mash:Add(name, group)
@@ -245,19 +245,19 @@ function csar.blocked(point)
   if type(point) ~= "table" then return nil end
   local ok, pos = pcall(util.toVec2, point)
   if not ok or type(pos) ~= "table" or pos.x == nil then return nil end
-  local cfg = RH.config.csar or {}
+  local cfg = CTD.config.csar or {}
   local farpRadius = cfg.blockFarp or 400
   local fieldRadius = cfg.blockAirfield or 2500
-  if RH.state and RH.state.farps then
-    for _, farp in pairs(RH.state.farps) do
+  if CTD.state and CTD.state.farps then
+    for _, farp in pairs(CTD.state.farps) do
       if farp.x and util.distance(farp, pos) <= farpRadius then return "farp" end
       for _, lp in ipairs(farp.loadPoints or {}) do
         if util.distance(lp, pos) <= farpRadius then return "farp" end
       end
     end
   end
-  if RH.dcs and RH.dcs.airbases then
-    for _, ab in ipairs(RH.dcs.airbases() or {}) do
+  if CTD.dcs and CTD.dcs.airbases then
+    for _, ab in ipairs(CTD.dcs.airbases() or {}) do
       if ab.point and ab.coalition ~= "red" then
         local field = ab.kind == "airdrome" and ab.logistics ~= false
         local radius = field and fieldRadius or farpRadius
@@ -320,8 +320,8 @@ end
 
 function csar.isPilotGroupName(name)
   if type(name) ~= "string" then return false end
-  if name == "RH_TPL_DOWNED_PILOT" then return false end
-  if string.sub(name, 1, 9) == "RH Pilot " then return true end
+  if name == "CTD_TPL_DOWNED_PILOT" then return false end
+  if string.sub(name, 1, 10) == "CTD Pilot " then return true end
   if string.sub(name, 1, 12) == "Downed Pilot" then return true end
   return false
 end
@@ -330,7 +330,7 @@ function csar.removeDowned(inst, pilot)
   if not pilot then return end
   pilot.alive = false
   if pilot.group and pilot.group.Destroy then pcall(function() pilot.group:Destroy(false) end) end
-  if pilot.name and RH.dcs.destroyGroup then RH.dcs.destroyGroup(pilot.name) end
+  if pilot.name and CTD.dcs.destroyGroup then CTD.dcs.destroyGroup(pilot.name) end
   if inst and inst._RemoveNameFromDownedPilots and pilot.name then
     pcall(function() inst:_RemoveNameFromDownedPilots(pilot.name, true) end)
   end
@@ -353,11 +353,11 @@ function csar.clearBlocked()
       end
     end
   end
-  if RH.dcs.groundRoster then
-    for _, obj in ipairs(RH.dcs.groundRoster()) do
+  if CTD.dcs.groundRoster then
+    for _, obj in ipairs(CTD.dcs.groundRoster()) do
       if obj.name and not seen[obj.name] and csar.isPilotGroupName(obj.name) and csar.blocked(obj) then
         seen[obj.name] = true
-        RH.dcs.destroyGroup(obj.name)
+        CTD.dcs.destroyGroup(obj.name)
         removed = removed + 1
       end
     end
@@ -367,14 +367,14 @@ end
 
 function csar.spawnStranded(pos, player, typeName)
   if not csar.instance or csar.blocked(pos) then return end
-  local zone = ZONE_RADIUS:New("RH_STRANDED_" .. math.random(1, 1e6), util.toVec2(pos), 30, true)
+  local zone = ZONE_RADIUS:New("CTD_STRANDED_" .. math.random(1, 1e6), util.toVec2(pos), 30, true)
   csar.instance:SpawnCSARAtZone(zone, coalition.side.BLUE, player, false, false, player, typeName, true)
 end
 
 function csar.boardSeconds(distance)
   local seconds = math.floor((distance or 0) / 5)
   if seconds < 5 then seconds = 5 end
-  local cap = RH.config.csar.boardMaxSeconds or 60
+  local cap = CTD.config.csar.boardMaxSeconds or 60
   if seconds > cap then seconds = cap end
   return seconds
 end
@@ -435,7 +435,7 @@ function csar.syncPilots(inst)
     if pilot.alive and csar.groupAlive(pilot.group) then
       local pos = csar.positionOf(pilot)
       local heli, dist = pos and csar.nearestDutyHeli(inst, pos)
-      if heli and csar.onGround(heli) and dist and dist <= RH.config.csar.landRadius then
+      if heli and csar.onGround(heli) and dist and dist <= CTD.config.csar.landRadius then
         local key = heli:GetName() .. "_" .. pilot.name
         if not csar.runs[key] then csar.beginRun(inst, heli, pilot, dist) end
       end
@@ -456,11 +456,11 @@ end
 function csar.watch(inst)
   if csar.instance ~= inst then return end
   local ok, err = pcall(csar.syncPilots, inst)
-  if not ok then RH.util.log("csar watch: %s", tostring(err)) end
+  if not ok then CTD.util.log("csar watch: %s", tostring(err)) end
   csar.menuTick = (csar.menuTick or 0) + 1
   if csar.menuTick % 2 == 0 then
     local mok, merr = pcall(csar.refreshSignalMenus)
-    if not mok then RH.util.log("csar menu: %s", tostring(merr)) end
+    if not mok then CTD.util.log("csar menu: %s", tostring(merr)) end
   end
   inst:ScheduleOnce(2, csar.watch, inst)
 end
@@ -501,13 +501,13 @@ function csar.runTick(inst, key, token)
   end
   local dist = util.distance(heli:GetVec2(), group:GetVec2())
   local pilotName = pilot.desc or "The pilot"
-  if heli:InAir() or dist > RH.config.csar.landRadius then
+  if heli:InAir() or dist > CTD.config.csar.landRadius then
     if not run.paused then
       run.paused = true
       if group.RouteStop then group:RouteStop() end
       inst:_DisplayMessageToSAR(heli, string.format("%s stopped. Land within 1 km and he will start again.", pilotName), 6, false)
     end
-    if dist > RH.config.csar.landRadius * 3 then
+    if dist > CTD.config.csar.landRadius * 3 then
       csar.runs[key] = nil
       return
     end
@@ -570,15 +570,15 @@ function csar.setDuty(unitName, on)
   local player = csar.playerOf(unitName) or unitName
   csar.duty[player] = on and true or nil
   if on then
-    RH.dcs.messageToUnit(unitName, "You are on CSAR duty. You will hear pilots you fly over, and you can pick them up.", 12)
+    CTD.dcs.messageToUnit(unitName, "You are on CSAR duty. You will hear pilots you fly over, and you can pick them up.", 12)
   else
-    RH.dcs.messageToUnit(unitName, "You are off CSAR duty. Pilot calls will stay quiet.", 12)
+    CTD.dcs.messageToUnit(unitName, "You are off CSAR duty. Pilot calls will stay quiet.", 12)
   end
 end
 
 function csar.requireDuty(unitName)
   if csar.unitOnDuty(unitName) then return true end
-  RH.dcs.messageToUnit(unitName, "Report on duty under CSAR before running a rescue.", 8)
+  CTD.dcs.messageToUnit(unitName, "Report on duty under CSAR before running a rescue.", 8)
   return false
 end
 
@@ -590,7 +590,7 @@ function csar.trimPlayerPilots(player)
     if pilot.alive and pilot.player == player then table.insert(mine, pilot) end
   end
   table.sort(mine, function(a, b) return (a.index or 0) < (b.index or 0) end)
-  local keep = RH.config.csar.keepPerPlayer or 3
+  local keep = CTD.config.csar.keepPerPlayer or 3
   while #mine > keep do
     local old = table.remove(mine, 1)
     if old.group and old.group.Destroy then old.group:Destroy(false) end
@@ -627,7 +627,7 @@ function csar.buildMenu(inst, group, unitName)
   MENU_GROUP_COMMAND:New(group, "Check MASH status", mash, function()
     local unit = UNIT and UNIT.FindByName and UNIT:FindByName(unitName)
     local pos = unit and unit.GetVec2 and unit:GetVec2()
-    RH.dcs.messageToUnit(unitName, RH.logistics.mashStatus(pos), 20)
+    CTD.dcs.messageToUnit(unitName, CTD.logistics.mashStatus(pos), 20)
   end)
   MENU_GROUP_COMMAND:New(group, "Transport task: load patients", mash, function()
     csar.loadPatients(unitName)
@@ -671,7 +671,7 @@ function csar.fillSignalMenu(group, menu, unitName, kind)
     end)
     return
   end
-  local near = csar.pilotsNear(unitName, RH.config.csar.signalRadius or 10000)
+  local near = csar.pilotsNear(unitName, CTD.config.csar.signalRadius or 10000)
   if #near == 0 then
     MENU_GROUP_COMMAND:New(group, "None within 10 km", menu, function() end)
     return
@@ -691,7 +691,7 @@ function csar.reportActive(unitName)
   local heli = UNIT and UNIT.FindByName and UNIT:FindByName(unitName)
   local pilots = csar.list()
   if not heli or #pilots == 0 then
-    RH.dcs.messageToUnit(unitName, "No active CSAR.", 10)
+    CTD.dcs.messageToUnit(unitName, "No active CSAR.", 10)
     return
   end
   local pos = heli:GetVec2()
@@ -700,7 +700,7 @@ function csar.reportActive(unitName)
   for _, p in ipairs(pilots) do
     table.insert(lines, string.format("%s - %.1f km", p.description, util.distance(pos, p.pos) / 1000))
   end
-  RH.dcs.messageToUnit(unitName, table.concat(lines, "\n"), 20)
+  CTD.dcs.messageToUnit(unitName, table.concat(lines, "\n"), 20)
 end
 
 function csar.signalPilot(unitName, pilotIndex, kind)
@@ -712,14 +712,14 @@ function csar.signalPilot(unitName, pilotIndex, kind)
     if p.alive and p.index == pilotIndex then pilot = p break end
   end
   if not heli or not pilot then
-    RH.dcs.messageToUnit(unitName, "That pilot is no longer there.", 8)
+    CTD.dcs.messageToUnit(unitName, "That pilot is no longer there.", 8)
     return
   end
   local pos = csar.positionOf(pilot)
   if not pos then return end
   local dist = util.distance(heli:GetVec2(), pos)
-  if dist > (RH.config.csar.signalRadius or 10000) then
-    RH.dcs.messageToUnit(unitName, "That pilot is more than 10 km away.", 8)
+  if dist > (CTD.config.csar.signalRadius or 10000) then
+    CTD.dcs.messageToUnit(unitName, "That pilot is more than 10 km away.", 8)
     return
   end
   local coord = COORDINATE:NewFromVec2(pos)
@@ -738,15 +738,15 @@ function csar.loadPatients(unitName)
   local unit = Unit.getByName(unitName)
   if not unit then return end
   local pos = util.toVec2(unit:getPoint())
-  local mashName = RH.logistics.mashAt(pos, RH.config.mash.radius)
+  local mashName = CTD.logistics.mashAt(pos, CTD.config.mash.radius)
   if not mashName or unit:inAir() then
-    RH.dcs.messageToUnit(unitName, "Land at a MASH to start a transport task.", 10)
+    CTD.dcs.messageToUnit(unitName, "Land at a MASH to start a transport task.", 10)
     return
   end
-  local cap = (RH.config.airframes[unit:getTypeName()] or {}).csar or 6
-  local taken = RH.logistics.startTransport(unitName, mashName, cap)
+  local cap = (CTD.config.airframes[unit:getTypeName()] or {}).csar or 6
+  local taken = CTD.logistics.startTransport(unitName, mashName, cap)
   csar.refreshMashAvailability()
-  RH.dcs.messageToUnit(unitName, string.format("%d patients loaded from %s. Fly them to an airfield.", taken, RH.logistics.mashCallsign(RH.state.mashes[mashName])), 15)
+  CTD.dcs.messageToUnit(unitName, string.format("%d patients loaded from %s. Fly them to an airfield.", taken, CTD.logistics.mashCallsign(CTD.state.mashes[mashName])), 15)
 end
 
 function csar.disembark(group)
@@ -756,16 +756,16 @@ function csar.disembark(group)
   local inst = csar.instance
   local onboard = inst and inst.inTransitGroups[heliName]
   if not onboard or not next(onboard) then
-    RH.dcs.messageToUnit(heliName, "No rescued pilots aboard.", 8)
+    CTD.dcs.messageToUnit(heliName, "No rescued pilots aboard.", 8)
     return
   end
   if not csar.onGround(unit) then
-    RH.dcs.messageToUnit(heliName, "Land before the pilots can get out.", 8)
+    CTD.dcs.messageToUnit(heliName, "Land before the pilots can get out.", 8)
     return
   end
   local pos = unit.GetVec2 and unit:GetVec2()
   if pos and csar.blocked(pos) then
-    RH.dcs.messageToUnit(heliName, "Pilots stay aboard. A FARP or airfield is not a place to leave them.", 10)
+    CTD.dcs.messageToUnit(heliName, "Pilots stay aboard. A FARP or airfield is not a place to leave them.", 10)
     return
   end
   local heading = unit:GetHeading() or 0
@@ -774,28 +774,28 @@ function csar.disembark(group)
   for i, rec in ipairs(waiting) do
     -- Spread them out behind the tail. The same point was stacking every soldier into one model.
     local drop = unit:GetCoordinate():Translate(18 + (i - 1) * 12, (heading + 180 + (i - 1) * 25) % 360)
-    local zone = ZONE_RADIUS:New("RH_DISEMBARK_" .. csar.spawnSerial + i, drop:GetVec2(), 8, true)
+    local zone = ZONE_RADIUS:New("CTD_DISEMBARK_" .. csar.spawnSerial + i, drop:GetVec2(), 8, true)
     inst:SpawnCSARAtZone(zone, coalition.side.BLUE, rec.desc or rec.player or "Downed pilot", false, true, rec.player or rec.desc, rec.originalUnit, true)
   end
   local n = #waiting
   inst.inTransitGroups[heliName] = nil
   inst:_UpdateUnitCargoMass(heliName)
   csar.manifests[heliName] = nil
-  RH.dcs.messageToUnit(heliName, string.format("%d pilot%s stepped out and can be picked up again.", n, n == 1 and "" or "s"), 12)
+  CTD.dcs.messageToUnit(heliName, string.format("%d pilot%s stepped out and can be picked up again.", n, n == 1 and "" or "s"), 12)
 end
 
 function csar.showOnMap()
   local pilots = csar.list()
   if #pilots == 0 then
-    RH.dcs.message("blue", "No downed pilots to mark.", 10)
+    CTD.dcs.message("blue", "No downed pilots to mark.", 10)
     return
   end
   for _, p in ipairs(pilots) do
     local id = "csar-mark-" .. p.name
-    RH.dcs.drawCircle(id, "blue", p.pos, 250, { 0, 0.45, 1, 1 }, { 0, 0.45, 1, 0.28 }, p.description)
-    RH.after(30, function() RH.dcs.removeDrawing(id) end)
+    CTD.dcs.drawCircle(id, "blue", p.pos, 250, { 0, 0.45, 1, 1 }, { 0, 0.45, 1, 0.28 }, p.description)
+    CTD.after(30, function() CTD.dcs.removeDrawing(id) end)
   end
-  RH.dcs.message("blue", string.format("%d downed pilot%s marked in blue for 30 seconds.", #pilots, #pilots == 1 and "" or "s"), 10)
+  CTD.dcs.message("blue", string.format("%d downed pilot%s marked in blue for 30 seconds.", #pilots, #pilots == 1 and "" or "s"), 10)
 end
 
 function csar.movePilotsTo(point, range, maxPilots)
@@ -814,16 +814,16 @@ function csar.movePilotsTo(point, range, maxPilots)
 end
 
 function csar.onLand(e)
-  if not e.initiatorName or not RH.logistics.transports[e.initiatorName] then return end
+  if not e.initiatorName or not CTD.logistics.transports[e.initiatorName] then return end
   if e.placeKind == "airdrome" or e.placeKind == "ship" then
-    local n = RH.logistics.completeTransport(e.initiatorName)
-    RH.dcs.messageToUnit(e.initiatorName, string.format("%d patients delivered to %s. MASH capacity freed.", n, e.place or "the airfield"), 15)
+    local n = CTD.logistics.completeTransport(e.initiatorName)
+    CTD.dcs.messageToUnit(e.initiatorName, string.format("%d patients delivered to %s. MASH capacity freed.", n, e.place or "the airfield"), 15)
   end
 end
 
 function csar.start()
   csar.create()
-  RH.events.on("land", csar.onLand)
+  CTD.events.on("land", csar.onLand)
 end
 
 return csar

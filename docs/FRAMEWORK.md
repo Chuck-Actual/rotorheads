@@ -6,30 +6,41 @@ Agents read this before editing. When you change a mechanic, update that mechani
 
 - Open new agents on this same project. `.cursor/rules/dcs-host.mdc` is always applied and points here.
 - Stay inside the mechanic you were asked about. FARP warehouse and pad stock are not part of a CTLD task.
-- Edit `mission/src/rh/*.lua`. From `mission/`, run `lua5.1 tests/run.lua` and then `lua5.1 tools/build.lua`. Commit `mission/dist/thunderdome.lua` with the source change.
+- Edit `mission/src/ctd/*.lua`. From `mission/`, run `lua5.1 tests/run.lua` and then `lua5.1 tools/build.lua`. Commit `mission/dist/thunderdome.lua` with the source change.
 - The owner replaces `C:\Users\Hill\Saved Games\DCS\Missions\Thunderdome\thunderdome.lua`, quits the mission to the main menu, and hosts the newest `CTD Syria A.miz` or `CTD Syria B.miz` (see Campaign files). Replacing the script does not reload a mission that is already running.
 - Editor changes go into the newest campaign file, saved under the same name with the server stopped. `CTD Syria Start.miz` is only the start of a fresh war.
 
 ## Names
 
-The campaign is Chuck's Thunderdome. Player-facing text says `Chuck's Thunderdome` or `Thunderdome`. On-screen warnings start with `THUNDERDOME`. The short tag is `CTD`.
+The campaign is Chuck's Thunderdome. Player-facing text says `Chuck's Thunderdome` or `Thunderdome`. On-screen warnings start with `THUNDERDOME`. The short tag is `CTD` everywhere else.
 
 | What | Name |
 | --- | --- |
 | Mission title (Briefing tab, Mission Name), shown in the server list | `Chuck's Thunderdome \| Syria` |
-| Server name in `serverSettings.lua` | `Chuck's Thunderdome` |
+| Server name in `serverSettings.lua` or Multiplayer, New Server | `Chuck's Thunderdome` |
 | Fresh-war mission | `CTD Syria Start.miz` (`mission/CTD_Syria_Start.miz` in the repo) |
 | Campaign slots the hook writes | `CTD Syria A.miz`, `CTD Syria B.miz` |
 | Script folder | `Missions\Thunderdome` |
 | Save folder | `Saved Games\DCS\thunderdome` |
 | Script, loader, hook, packer | `thunderdome.lua`, `ctd_loader.lua`, `ctd_hooks.lua`, `ctd_miz.lua` |
-| Log tags in `dcs.log` | `[CTD]`, `[CTD hook]` |
+| Lua namespace and source folder | `CTD`, `mission/src/ctd` |
+| Editor group and zone prefix | `CTD_` (`CTD_TPL_*`, `CTD_FARP_*`, `CTD_SAVE_COPY`, `CTD_CONFIG_OVERRIDES`) |
+| Script aliases | `CTD Pilot N` (rescue pilots), `CTD CSAR`, `CTD Logistics` |
+| Log tags in `dcs.log` | `[CTD]`, `[CTD hook]`, `[CTD migrate]` |
 
-A new map gets `CTD <Map> Start.miz` and the title `Chuck's Thunderdome | <Map>`. The slot names are fixed in `RHHook.slots` in `ctd_hooks.lua`, so change them there and in `mission/tests/test_hooks.lua` together. The server list shows the mission title, and falls back to the file name when the title is empty.
+A new map gets `CTD <Map> Start.miz` and the title `Chuck's Thunderdome | <Map>`. The slot names are fixed in `CTDHook.slots` in `ctd_hooks.lua`, so change them there and in `mission/tests/test_hooks.lua` together. The server list shows the mission title, and falls back to the file name when the title is empty.
 
-The Lua namespace `RH`, the source folder `mission/src/rh`, and the editor group and zone prefix `RH_` (`RH_TPL_*`, `RH_FARP_*`, `RH_SAVE_COPY`, `RH_CONFIG_OVERRIDES`) are still the old short tag. The editor names live in the hosted campaign files and in the save, so renaming them needs the mission files and `campaign.lua` migrated in the same step. Do not rename only one side.
+Editor names are matched by length in two places: `world.lua` checks the first 8 characters for `CTD_TPL_`, and `csar.lua` checks the first 10 for `CTD Pilot `. Change the length with the prefix.
 
-`install.ps1` deletes `rh_hooks.lua` and `rh_miz.lua` from `Scripts\Hooks`, because an old hook beside `ctd_hooks.lua` would write a second pair of campaign files.
+### Moving a war from the old names
+
+`tools/migrate/ctd_migrate.lua` is the only file that still names the old folders and files, because it has to find them. `install.ps1 -Migrate` copies it into `Scripts\Hooks`. On the next DCS start, before any mission, it:
+
+- copies every file in the old save folder into `thunderdome`, with the names converted (`RH_` to `CTD_`, the `RH` namespace and aliases to `CTD`, the old folder name to `Thunderdome`);
+- converts the newer of the two old campaign slots into `CTD Syria A.miz`, and the old fresh-war file into `CTD Syria Start.miz`: the load trigger points at `Missions\Thunderdome\ctd_loader.lua`, every editor name gets `CTD_`, an empty mission title becomes `Chuck's Thunderdome | Syria`, and `persistence/` is dropped;
+- writes `thunderdome\migration.txt` and `[CTD migrate]` lines, then deletes itself from Hooks. When a step fails it stays and runs again on the next start.
+
+It never overwrites a new-name file or folder that already exists, and it leaves the old files as a backup. It uses `miz.rewriteBytes` from the hook packer, the same zip writer the hook uses for the campaign slots. `install.ps1` also deletes `rh_hooks.lua` and `rh_miz.lua` from `Scripts\Hooks`, because an old hook beside `ctd_hooks.lua` would write a second pair of campaign files.
 
 ## What runs
 
@@ -37,11 +48,11 @@ The Lua namespace `RH`, the source folder `mission/src/rh`, and the editor group
 
 `util`, `config`, `core`, `dcs`, `world`, `logistics`, `outposts`, `factories`, `redair`, `lives`, `markers`, `convoy`, `livemap`, `ctld`, `csar`, `main`
 
-`RH.start` in `main.lua` loads the save, restores the world, then starts logistics, outposts, factories, red air, paratroopers, lives, markers, convoy, CTLD, CSAR, and the live map. `RH.persistence.save` writes `Saved Games\DCS\thunderdome\campaign.lua`. Everything under `RH.state` is that file.
+`CTD.start` in `main.lua` loads the save, restores the world, then starts logistics, outposts, factories, red air, paratroopers, lives, markers, convoy, CTLD, CSAR, and the live map. `CTD.persistence.save` writes `Saved Games\DCS\thunderdome\campaign.lua`. Everything under `CTD.state` is that file.
 
 `server/Hooks/ctd_hooks.lua` is the server hook. It cannot see mission globals through `net.dostring_in`. Mission calls go through `a_do_script`.
 
-`mission/src/rh/dcs.lua` is the only module that calls the DCS API and MOOSE. Tests replace `RH.dcs` with `mission/tests/fake_dcs.lua`.
+`mission/src/ctd/dcs.lua` is the only module that calls the DCS API and MOOSE. Tests replace `CTD.dcs` with `mission/tests/fake_dcs.lua`.
 
 ## Mission files
 
@@ -58,11 +69,11 @@ The Lua namespace `RH`, the source folder `mission/src/rh`, and the editor group
 
 ## Campaign files
 
-`server/Hooks/ctd_hooks.lua` writes the war into a mission about every 30 seconds and when the mission stops. It uses `mission/src/rh/miz.lua`, installed beside the hook as `ctd_miz.lua`. The hosted file is locked, so it writes the other one of `CTD Syria A.miz` and `CTD Syria B.miz` (from `CTD Syria Start.miz` it writes the older slot). The scheduled restart hosts the file it just wrote. On the first frame, before the campaign script loads, a hosted slot that is older than the other slot is swapped for the newer one. Paths come from `lfs.writedir()`, so the same hook works in `Saved Games\DCS` and in `Saved Games\DCS.dcs_serverrelease` on another PC.
+`server/Hooks/ctd_hooks.lua` writes the war into a mission about every 30 seconds and when the mission stops. It uses `mission/src/ctd/miz.lua`, installed beside the hook as `ctd_miz.lua`. The hosted file is locked, so it writes the other one of `CTD Syria A.miz` and `CTD Syria B.miz` (from `CTD Syria Start.miz` it writes the older slot). The scheduled restart hosts the file it just wrote. On the first frame, before the campaign script loads, a hosted slot that is older than the other slot is swapped for the newer one. Paths come from `lfs.writedir()`, so the same hook works in `Saved Games\DCS` and in `Saved Games\DCS.dcs_serverrelease` on another PC.
 
-`miz.patch` works from `world.lua`. A group already in the file is moved in place and keeps its ids and warehouse. A name in `baseline` or `seen` that is no longer alive leaves the file, with its warehouse entry. A FARP in `world.farps` with no pad yet, including one marked this session, is written as a `Heliports` static (`FARP`, `FARPS`, dynamic spawn, hot start allowed) plus its `config.farp.services` pieces. Each new pad gets a `warehouses` entry: limited fuel, munitions, and aircraft, 999 of each helicopter, no planes, and `jet_fuel.InitFuel` set from the saved kilograms in tons. A logistics center pad gets the unlimited entry. Pads already in the file only have `InitFuel` updated. `persistence/` is dropped from the copy. The trigger zone `RH_SAVE_COPY` marks the file as a save, with property `savedAt` set to the world save time.
+`miz.patch` works from `world.lua`. A group already in the file is moved in place and keeps its ids and warehouse. A name in `baseline` or `seen` that is no longer alive leaves the file, with its warehouse entry. A FARP in `world.farps` with no pad yet, including one marked this session, is written as a `Heliports` static (`FARP`, `FARPS`, dynamic spawn, hot start allowed) plus its `config.farp.services` pieces. Each new pad gets a `warehouses` entry: limited fuel, munitions, and aircraft, 999 of each helicopter, no planes, and `jet_fuel.InitFuel` set from the saved kilograms in tons. A logistics center pad gets the unlimited entry. Pads already in the file only have `InitFuel` updated. `persistence/` is dropped from the copy. The trigger zone `CTD_SAVE_COPY` marks the file as a save, with property `savedAt` set to the world save time.
 
-When `RH_SAVE_COPY` is present, `world.restore` keeps the units as they are in the file: nothing is respawned, moved back, or removed, and new editor units are adopted. `logistics.dropDeletedFarps` retires a built FARP whose pad is gone (deleted in the editor), and moves the record of a pad that was moved. A marked FARP with no pad still spawns from script. When `savedAt` is more than 5 minutes older than the world save, the file is treated as stale: the old restore runs and the host is told to use the newer file.
+When `CTD_SAVE_COPY` is present, `world.restore` keeps the units as they are in the file: nothing is respawned, moved back, or removed, and new editor units are adopted. `logistics.dropDeletedFarps` retires a built FARP whose pad is gone (deleted in the editor), and moves the record of a pad that was moved. A marked FARP with no pad still spawns from script. When `savedAt` is more than 5 minutes older than the world save, the file is treated as stale: the old restore runs and the host is told to use the newer file.
 
 A FARP built during a session is spawned at once only on the next restart, when it is already in the mission file. DCS does not finish setting up a heliport created by a script after mission start.
 
@@ -70,45 +81,45 @@ A FARP built during a session is spawned at once only on the next restart, when 
 
 ### CTLD
 
-`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `RH_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `RH_TPL_BLUE_HMMWV_TOW` so the crate still appears. Built vehicles are moved behind the helicopter by `ctld.placeBehind`.
+`ctld.lua` builds the MOOSE CTLD menu from `config.lua` `troops`, `vehicles`, and `kits`. Every buildable group is a late-activated mission group named `CTD_TPL_BLUE_*`. If a kit template is missing, `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_HMMWV_TOW` so the crate still appears. Built vehicles are moved behind the helicopter by `ctld.placeBehind`.
 
-`config.testVehicleCrates` is `1` while ground units are being tested. The real count stays on each vehicle. Set the override to `nil` to use those counts again. Logistics Centers and ships have unlimited crates. General supply is loaded only there. Its template is `RH_TPL_BLUE_SUPPLY`, separate from the FARP kit. Build does not accept general supply, and it does not mark a FARP. Only the FARP Crate kit marks a FARP. After general supply is dropped at a FARP, park within 150 m of that FARP tent and use F10 > CTLD > **Return crates to tent** (also under Manage Crates). The check uses the tent, not the pad. Each general-supply crate adds 5 to that FARP. Those crates can then be drawn back out at the tent as ground-unit crates.
+`config.testVehicleCrates` is `1` while ground units are being tested. The real count stays on each vehicle. Set the override to `nil` to use those counts again. Logistics Centers and ships have unlimited crates. General supply is loaded only there. Its template is `CTD_TPL_BLUE_SUPPLY`, separate from the FARP kit. Build does not accept general supply, and it does not mark a FARP. Only the FARP Crate kit marks a FARP. After general supply is dropped at a FARP, park within 150 m of that FARP tent and use F10 > CTLD > **Return crates to tent** (also under Manage Crates). The check uses the tent, not the pad. Each general-supply crate adds 5 to that FARP. Those crates can then be drawn back out at the tent as ground-unit crates.
 
 Not in this build, and not to be assumed: an "all crates or one crate" menu, a flattened troop menu, or joining NASAMS and Roland pieces into one group.
 
 ### FARPs and logistics
 
-Player FARPs are marked in the mission and written into the next campaign file as real pads (see Campaign files). `logistics.spawnBuilt` only fills the warehouse of a pad that is already there. When the hosted file has no pad for it, it falls back to `SPAWNSTATIC:InitFARP` (dynamic spawn on, and hot start left as a player choice). A pad with hot start locked off forces every spawn cold and hides that switch. The dynamic spawn screen is where the player picks the helicopter, the pylon loadout, and hot or cold. Air-to-ground missiles are not on that shelf until a delivery is in the warehouse. `RH_FARP_Bassel` in the current save is the logistics center at the tent, and it is not built.
+Player FARPs are marked in the mission and written into the next campaign file as real pads (see Campaign files). `logistics.spawnBuilt` only fills the warehouse of a pad that is already there. When the hosted file has no pad for it, it falls back to `SPAWNSTATIC:InitFARP` (dynamic spawn on, and hot start left as a player choice). A pad with hot start locked off forces every spawn cold and hides that switch. The dynamic spawn screen is where the player picks the helicopter, the pylon loadout, and hot or cold. Air-to-ground missiles are not on that shelf until a delivery is in the warehouse. `CTD_FARP_Bassel` in the current save is the logistics center at the tent, and it is not built.
 
-The editor pads and player-built pads share one warehouse rule. `warehouseReset` is a one-time clear: the first launch after that flag is missing writes 0 kg of jet fuel and 0 of the saved air-to-ground missiles, including the old Hellfire and Vikhr grant, then sets the flag. A later delivery is saved and comes back on the next launch. A new pad starts with 0 kg of jet fuel and no air-to-ground missiles. Guns, rockets, pods, air-to-air missiles, and helicopter dynamic-spawn slots are written back to the high shelf counts on each launch. Fuel and air-to-ground missiles are not. `logistics.capturePads` reads the live warehouse about every 30 seconds, after a 25 second hold so the startup write cannot be saved as an empty tank. The numbers land on `RH.state.padStock` and on that FARP's `liquids` and `ammoItems`. The next launch writes those numbers back. A count at or above one million is treated as unlimited and is not saved. A logistics center pad is not written, so the airfield warehouse stays unlimited.
+The editor pads and player-built pads share one warehouse rule. `warehouseReset` is a one-time clear: the first launch after that flag is missing writes 0 kg of jet fuel and 0 of the saved air-to-ground missiles, including the old Hellfire and Vikhr grant, then sets the flag. A later delivery is saved and comes back on the next launch. A new pad starts with 0 kg of jet fuel and no air-to-ground missiles. Guns, rockets, pods, air-to-air missiles, and helicopter dynamic-spawn slots are written back to the high shelf counts on each launch. Fuel and air-to-ground missiles are not. `logistics.capturePads` reads the live warehouse about every 30 seconds, after a 25 second hold so the startup write cannot be saved as an empty tank. The numbers land on `CTD.state.padStock` and on that FARP's `liquids` and `ammoItems`. The next launch writes those numbers back. A count at or above one million is treated as unlimited and is not saved. A logistics center pad is not written, so the airfield warehouse stays unlimited.
 
-Names come from `config.farp.names` (COPPERHEAD, RATTLESNAKE, MUSTANG, LONGBOW, DAGGER, OUTLAW, WARHORSE, SWITCHBLADE, IRONCLAD, GHOST). A name is taken until that FARP record is gone. The map label sits just east of the tent, white on a dark box, for blue: the name, then `Crates: N`. The mark is created once and its text is updated in place. It stays up. The blue load circle is separate and lasts 60 seconds. CTLD > Show logistics zones draws those circles again and registers the same circle as the CTLD load zone. A logistics center uses a 500 m circle. A FARP tent uses 150 m. A saved `loadZoneReady` flag does not skip that zone on the next launch. `RH_FARP_Bassel` stays the logistics center and reads `Crates: unlimited`.
+Names come from `config.farp.names` (COPPERHEAD, RATTLESNAKE, MUSTANG, LONGBOW, DAGGER, OUTLAW, WARHORSE, SWITCHBLADE, IRONCLAD, GHOST). A name is taken until that FARP record is gone. The map label sits just east of the tent, white on a dark box, for blue: the name, then `Crates: N`. The mark is created once and its text is updated in place. It stays up. The blue load circle is separate and lasts 60 seconds. CTLD > Show logistics zones draws those circles again and registers the same circle as the CTLD load zone. A logistics center uses a 500 m circle. A FARP tent uses 150 m. A saved `loadZoneReady` flag does not skip that zone on the next launch. `CTD_FARP_Bassel` stays the logistics center and reads `Crates: unlimited`.
 
 The Chinook and the C-130 move fuel and air-to-ground missiles with the DCS rearm/refuel window while the aircraft is being serviced by that FARP pad. This script does not define a drop radius for that warehouse, does not spawn that cargo, and does not add a count when the aircraft unloads. It only records whatever the FARP warehouse already holds. The 150 m tent circle, and the 500 m logistics-center circle, are the CTLD crate zones. Cargo left on the ground in those circles does not enter the warehouse. Crate stock is a different number, owned by the CTLD menu.
 
 A script-built FARP that lands within 400 m of an editor pad or tent is a duplicate. `logistics.dropStackedFarps` deletes that copy, including `FARP 01` and its tent, depots, and Humvee, and the editor pad keeps the crate count. A marked FARP in an empty field is still spawned.
 
-The editor tent is a CTLD load zone. Troops can always be picked up there. Ground-unit crates can be picked up only while the FARP stock covers them. Hovering into the zone does not load crates. `logistics.oneHumvee` keeps a single M1025 (DCS type Hummer) 25 m east of the tent and deletes any other service Hummer within 120 m of that spot. A crate-built vehicle whose name contains `RH_TPL_` or `#` is left alone. A renamed FARP no longer restores the old service Humvee from the world save. The same pass writes the pad's saved fuel and air-to-ground missiles, so rearm uses the warehouse that was already in the mission.
+The editor tent is a CTLD load zone. Troops can always be picked up there. Ground-unit crates can be picked up only while the FARP stock covers them. Hovering into the zone does not load crates. `logistics.oneHumvee` keeps a single M1025 (DCS type Hummer) 25 m east of the tent and deletes any other service Hummer within 120 m of that spot. A crate-built vehicle whose name contains `CTD_TPL_` or `#` is left alone. A renamed FARP no longer restores the old service Humvee from the world save. The same pass writes the pad's saved fuel and air-to-ground missiles, so rearm uses the warehouse that was already in the mission.
 
 The CH-47 loads and unloads crates with the rearm/refuel cargo menu, which is what changes the aircraft weight. CTLD Get Crates only puts the crates on the ground for that helicopter. UH helicopters still load and drop with CTLD. Return crates to tent counts the crates on the ground after that unload. General supply is not taken into the tent until that command.
 
 ### MASH and CSAR
 
-A MASH exists only after a player builds the 6-crate MASH kit. An editor zone named `MASH` is not registered. On start, `logistics.spawnPlayerMashes` drops every saved MASH that a player did not build, deletes the hospital tents (including the one the old zone left at the north end of the airfield), and spawns tents only for player MASHes. The logistics tent stays. The world save does not keep hospital tents, because `logistics` spawns them from `RH.state.mashes`.
+A MASH exists only after a player builds the 6-crate MASH kit. An editor zone named `MASH` is not registered. On start, `logistics.spawnPlayerMashes` drops every saved MASH that a player did not build, deletes the hospital tents (including the one the old zone left at the north end of the airfield), and spawns tents only for player MASHes. The logistics tent stays. The world save does not keep hospital tents, because `logistics` spawns them from `CTD.state.mashes`.
 
-The only build check is distance. `logistics.validateMashSite` allows the build when the point is within 1 km of a FARP or Logistics Center, including that site's load points. Pads, statics, and ground units do not block it. Outside that 1 km the build is refused and the pilot is told they are not within 1000 m of a FARP or Logistics Center. CTLD's load circle is separate: 150 m around a FARP tent (`config.farp.loadRadius`) and 500 m around a logistics center (`config.farp.lcLoadRadius`). `nobuildinloadzones` is off, so a crate set can be built inside that circle. The hospital is a `Tent04` named `<name> tent`. `ctld.ensureKitTemplate` copies `RH_TPL_BLUE_MASH_KIT` when that group is missing, so **FARP AND MASH** lists MASH Crate. Building it calls `logistics.buildMash`.
+The only build check is distance. `logistics.validateMashSite` allows the build when the point is within 1 km of a FARP or Logistics Center, including that site's load points. Pads, statics, and ground units do not block it. Outside that 1 km the build is refused and the pilot is told they are not within 1000 m of a FARP or Logistics Center. CTLD's load circle is separate: 150 m around a FARP tent (`config.farp.loadRadius`) and 500 m around a logistics center (`config.farp.lcLoadRadius`). `nobuildinloadzones` is off, so a crate set can be built inside that circle. The hospital is a `Tent04` named `<name> tent`. `ctld.ensureKitTemplate` copies `CTD_TPL_BLUE_MASH_KIT` when that group is missing, so **FARP AND MASH** lists MASH Crate. Building it calls `logistics.buildMash`.
 
 CTLD Pack crates decommissions a player MASH within 100 m. `logistics.packMash` deletes the tent, the map mark, and the save entry. CTLD then places the same 6 MASH crates on the ground beside the helicopter. Those are normal cargo statics: a utility helicopter loads them with CTLD, and the Chinook loads them from the rearm and refuel cargo menu. Packing does not take crates out of FARP stock. The crates can be hauled to a FARP or a logistics center and returned there like any other crate.
 
 Each player MASH keeps a blue map mark that says `MASH`, sitting just east of the tent. The mark is drawn again on start and about every 30 seconds, so a MASH already in the save gets one too. The save key stays unique. The name pilots see is the 10 km MGRS square, such as `MASH YE72`: the 100 km letters plus the first easting digit and the first northing digit. CSAR > MASH > Check MASH status, and `-mash`, list every MASH that way, closest to the player first, as `MASH YE72 - 1.2 km - 4/30 pilots`.
 
-CSAR uses `RH_TPL_DOWNED_PILOT` and the MOOSE CSAR module. Drop-off is that tent, on the ground, within 150 m. A MASH holds 30 pilots. A full one stops taking rescues until a transport task frees slots.
+CSAR uses `CTD_TPL_DOWNED_PILOT` and the MOOSE CSAR module. Drop-off is that tent, on the ground, within 150 m. A MASH holds 30 pilots. A full one stops taking rescues until a transport task frees slots.
 
-A crash, ejection, stranded crew, or disembark inside the block does not leave a downed pilot. The block is 400 m around every FARP pad and load point (`config.csar.blockFarp`), 400 m around a friendly ship or small pad, and 2500 m around a friendly airfield beacon (`config.csar.blockAirfield`). The pilot hears "No CSAR" and the life rules are unchanged. Pilots already standing in that block, including ones reloaded from the CSAR save, are deleted on launch and about every 30 seconds. `world` does not write `RH Pilot` or `Downed Pilot` groups into the next mission file.
+A crash, ejection, stranded crew, or disembark inside the block does not leave a downed pilot. The block is 400 m around every FARP pad and load point (`config.csar.blockFarp`), 400 m around a friendly ship or small pad, and 2500 m around a friendly airfield beacon (`config.csar.blockAirfield`). The pilot hears "No CSAR" and the life rules are unchanged. Pilots already standing in that block, including ones reloaded from the CSAR save, are deleted on launch and about every 30 seconds. `world` does not write `CTD Pilot` or `Downed Pilot` groups into the next mission file.
 
 ### The rest
 
-Outposts, factories, red air, paratroopers, lives, map markers, convoys, and the live map each have their own module and start from `RH.start`. Red ground units in this build spawn from templates again. They are not saved and restored as live groups. That persistence was removed with the MASH rollback.
+Outposts, factories, red air, paratroopers, lives, map markers, convoys, and the live map each have their own module and start from `CTD.start`. Red ground units in this build spawn from templates again. They are not saved and restored as live groups. That persistence was removed with the MASH rollback.
 
 ## Do not repeat
 

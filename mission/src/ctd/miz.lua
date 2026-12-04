@@ -8,8 +8,8 @@ local function findInflate()
   local function usable(mod)
     return type(mod) == "table" and type(mod.inflate) == "function"
   end
-  if usable(RH_INFLATE) then return RH_INFLATE end
-  if _G and usable(_G.RH_INFLATE) then return _G.RH_INFLATE end
+  if usable(CTD_INFLATE) then return CTD_INFLATE end
+  if _G and usable(_G.CTD_INFLATE) then return _G.CTD_INFLATE end
   local src = ""
   if debug and debug.getinfo then
     local info = debug.getinfo(1, "S")
@@ -556,7 +556,7 @@ local function offset(point, dist, bearingDeg)
   return point.x + math.cos(rad) * (dist or 0), point.y + math.sin(rad) * (dist or 0)
 end
 
-miz.SAVE_MARKER = "RH_SAVE_COPY"
+miz.SAVE_MARKER = "CTD_SAVE_COPY"
 
 -- The running campaign checks for this zone. Its presence means the file is a save, so the units in it are the war.
 local function ensureMarker(mission, at, savedAt)
@@ -821,6 +821,30 @@ function miz.exportBytes(mizBytes, world)
   return writeZip(out)
 end
 
+-- Rewrites text entries of a .miz. Only entries where wants(name) is true are unpacked, and
+-- edit(name, text) returns the new text. persistence/ is dropped, as in exportBytes.
+function miz.rewriteBytes(mizBytes, wants, edit)
+  local entries, err = readZip(mizBytes)
+  if not entries then return nil, err end
+  local out = {}
+  for _, entry in ipairs(entries) do
+    if entry.name:sub(1, 12) ~= "persistence/" then
+      local text, textErr
+      if wants(entry.name) then
+        text, textErr = miz.entryText(entry)
+        if not text then return nil, textErr end
+      end
+      local changed = text and edit(entry.name, text)
+      if type(changed) == "string" and changed ~= text then
+        out[#out + 1] = storedRecord(entry.name, changed)
+      else
+        out[#out + 1] = entry
+      end
+    end
+  end
+  return writeZip(out)
+end
+
 function miz.exportText(missionPath, worldText, destPath)
   local f = io.open(missionPath, "rb")
   if not f then return nil, "cannot read " .. tostring(missionPath) end
@@ -856,5 +880,5 @@ function miz.exportFile(missionPath, worldPath, destPath)
   return miz.exportText(missionPath, worldText, destPath)
 end
 
-if RH then RH.miz = miz end
+if CTD then CTD.miz = miz end
 return miz

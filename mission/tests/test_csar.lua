@@ -1,9 +1,9 @@
 -- CSAR block around FARPs and airfields. A crash on a pad must not leave a downed pilot there.
 local w = T.fresh()
-dofile("src/rh/csar.lua")
+dofile("src/ctd/csar.lua")
 
 local function place()
-  RH.state.farps = {
+  CTD.state.farps = {
     COPPERHEAD = { name = "COPPERHEAD", x = 0, y = 0, loadPoints = { { x = 70, y = 0 } } },
   }
   w.airbases = {
@@ -15,13 +15,13 @@ end
 
 T.test("a pad and an airfield are blocked, the field beyond them is open", function()
   place()
-  T.eq(RH.csar.blocked({ x = 100, y = 0 }), "farp", "on the pad")
-  T.eq(RH.csar.blocked({ x = 350, y = 0 }), "farp", "inside 400 m of the tent")
-  T.eq(RH.csar.blocked({ x = 900, y = 0 }), nil, "outside the FARP block")
-  T.eq(RH.csar.blocked({ x = 11000, y = 0 }), "airfield", "on the airfield")
-  T.eq(RH.csar.blocked({ x = 13000, y = 0 }), nil, "past the airfield block")
-  T.eq(RH.csar.blocked({ x = 0, y = 20000 }), nil, "a red airfield stays a real CSAR")
-  T.eq(RH.csar.blocked({ x = 0, y = 5200 }), "farp", "a ship deck")
+  T.eq(CTD.csar.blocked({ x = 100, y = 0 }), "farp", "on the pad")
+  T.eq(CTD.csar.blocked({ x = 350, y = 0 }), "farp", "inside 400 m of the tent")
+  T.eq(CTD.csar.blocked({ x = 900, y = 0 }), nil, "outside the FARP block")
+  T.eq(CTD.csar.blocked({ x = 11000, y = 0 }), "airfield", "on the airfield")
+  T.eq(CTD.csar.blocked({ x = 13000, y = 0 }), nil, "past the airfield block")
+  T.eq(CTD.csar.blocked({ x = 0, y = 20000 }), nil, "a red airfield stays a real CSAR")
+  T.eq(CTD.csar.blocked({ x = 0, y = 5200 }), "farp", "a ship deck")
 end)
 
 T.test("pilots already on a pad are deleted and one in the field stays", function()
@@ -29,23 +29,23 @@ T.test("pilots already on a pad are deleted and one in the field stays", functio
   local destroyed = {}
   local inst = {
     downedPilots = {
-      { name = "RH Pilot 1", alive = true, rhPos = { x = 20, y = 10 }, group = { Destroy = function() destroyed[#destroyed + 1] = "group" end } },
-      { name = "RH Pilot 2", alive = true, rhPos = { x = 4000, y = 4000 } },
+      { name = "CTD Pilot 1", alive = true, rhPos = { x = 20, y = 10 }, group = { Destroy = function() destroyed[#destroyed + 1] = "group" end } },
+      { name = "CTD Pilot 2", alive = true, rhPos = { x = 4000, y = 4000 } },
     },
     _RemoveNameFromDownedPilots = function(_, name) destroyed[#destroyed + 1] = name end,
   }
-  RH.csar.instance = inst
+  CTD.csar.instance = inst
   w.groups["Downed Pilot-9"] = { alive = 1, pos = { x = 80, y = 0 } }
-  RH.dcs.groundRoster = function()
-    return { { name = "Downed Pilot-9", x = 80, y = 0 }, { name = "RH_TPL_DOWNED_PILOT", x = 0, y = 0 } }
+  CTD.dcs.groundRoster = function()
+    return { { name = "Downed Pilot-9", x = 80, y = 0 }, { name = "CTD_TPL_DOWNED_PILOT", x = 0, y = 0 } }
   end
-  T.eq(RH.csar.clearBlocked(), 2, "pad record plus the saved group")
+  T.eq(CTD.csar.clearBlocked(), 2, "pad record plus the saved group")
   T.eq(inst.downedPilots[1].alive, false, "pad pilot is dead")
   T.eq(inst.downedPilots[2].alive, true, "field pilot stays")
   T.eq(w.groups["Downed Pilot-9"].alive, 0, "saved pilot group is destroyed")
-  T.eq(RH.world.excluded("RH Pilot 4"), true, "pilot names stay out of the mission file")
-  T.eq(RH.world.excluded("Downed Pilot-9"), true, "moose pilot names stay out of the mission file")
-  T.eq(RH.world.excluded("RH_TPL_DOWNED_PILOT"), true, "the template stays in the mission")
+  T.eq(CTD.world.excluded("CTD Pilot 4"), true, "pilot names stay out of the mission file")
+  T.eq(CTD.world.excluded("Downed Pilot-9"), true, "moose pilot names stay out of the mission file")
+  T.eq(CTD.world.excluded("CTD_TPL_DOWNED_PILOT"), true, "the template stays in the mission")
 end)
 
 T.test("a crash on the pad does not call the MOOSE spawn", function()
@@ -62,7 +62,7 @@ T.test("a crash on the pad does not call the MOOSE spawn", function()
     _EventHandler = function() calls = calls + 1 end,
     _AddCsar = function() added = added + 1 end,
   }
-  RH.csar.installHooks(inst)
+  CTD.csar.installHooks(inst)
   inst:_EventHandler({
     id = EVENTS.PilotDead,
     IniPlayerName = "Hill",

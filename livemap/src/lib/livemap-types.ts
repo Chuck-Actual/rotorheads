@@ -1,4 +1,4 @@
-// Mirrors the JSON written by mission/src/rh/livemap.lua.
+// Mirrors the JSON written by mission/src/ctd/livemap.lua.
 
 export type LatLon = { lat: number; lon: number };
 

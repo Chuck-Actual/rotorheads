@@ -1,11 +1,11 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- The only module that talks to the DCS scripting API and MOOSE directly.
--- Game logic calls RH.dcs.*; the test suite swaps this table for a fake.
+-- Game logic calls CTD.dcs.*; the test suite swaps this table for a fake.
 local dcs = { spawners = {}, drawIds = {}, nextDrawId = 70000 }
-RH.dcs = dcs
+CTD.dcs = dcs
 
 local SIDES = { [0] = "neutral", [1] = "red", [2] = "blue" }
 local SIDE_IDS = { neutral = 0, red = 1, blue = 2, all = -1 }
@@ -35,7 +35,7 @@ end
 
 function dcs.saveDir()
   if not dcs.filesEnabled() then return nil end
-  local dir = lfs.writedir() .. RH.config.saveFolder
+  local dir = lfs.writedir() .. CTD.config.saveFolder
   lfs.mkdir(dir)
   return dir
 end
@@ -132,7 +132,7 @@ function dcs.normalize(event)
     local okT, target = pcall(describe, event.target)
     if okT and target then
       e.targetName, e.targetType, e.targetCoalition, e.targetCategory = target.name, target.typeName, target.coalition, target.category
-      e.targetIsCsarPilot = RH.csar and RH.csar.isDownedPilot and RH.csar.isDownedPilot(target.groupName) or false
+      e.targetIsCsarPilot = CTD.csar and CTD.csar.isDownedPilot and CTD.csar.isDownedPilot(target.groupName) or false
     end
   elseif id == "shot" then
     e.weapon = event.weapon
@@ -491,7 +491,7 @@ function dcs.nearBase(pos, radius)
   for _, ab in ipairs(dcs.airbases()) do
     if ab.coalition ~= "red" and util.distance(ab.point, pos) <= (ab.kind == "airdrome" and radius * 4 or radius) then return true end
   end
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if util.distance(farp, pos) <= radius then return true end
   end
   return false
@@ -536,7 +536,7 @@ end
 function dcs.bigSmoke(point, _kind)
   local name = "rh-smoke-" .. math.random(1, 1e6)
   trigger.action.effectSmokeBig(vec3(point), 7, 0.6, name)
-  RH.after(600, function() trigger.action.effectSmokeStop(name) end)
+  CTD.after(600, function() trigger.action.effectSmokeStop(name) end)
 end
 
 function dcs.illumination(point, altitude)
@@ -705,7 +705,7 @@ function dcs.snapshotGround()
         }
         if farp then
           entry.farp = true
-          local saved = RH.state and RH.state.farps and RH.state.farps[entry.name]
+          local saved = CTD.state and CTD.state.farps and CTD.state.farps[entry.name]
           entry.freq = saved and saved.freq or 127.5
         end
         out[#out + 1] = entry
@@ -821,7 +821,7 @@ function dcs.spawnFarp(farp)
     helipad:InitFARP(CALLSIGN.FARP.Berlin, farp.freq or 127.5, radio.modulation.AM, true, true)
     helipad:SpawnFromCoordinate(pad, 0, farp.name) -- heading 0 faces the pad north
   end
-  for _, piece in ipairs(RH.config.farp.services or {}) do
+  for _, piece in ipairs(CTD.config.farp.services or {}) do
     local spot = pad:Translate(piece.dist or 40, piece.bearing or 0)
     local objectName = farp.name .. " " .. piece.label
     if not dcs.objectExists(objectName) then
@@ -844,7 +844,7 @@ function dcs.spawnFarp(farp)
   end
   fill()
   -- The airbase sometimes appears a moment after the pad is created.
-  if RH.after then RH.after(2, fill) end
+  if CTD.after then CTD.after(2, fill) end
 end
 
 function dcs.farpPads()
@@ -864,7 +864,7 @@ function dcs.writePadStock(name, stock)
   end
   if wh.setItem then
     for item, amount in pairs(stock.missiles or {}) do
-      if RH.logistics and RH.logistics.keepHauledWeapon(item) and type(amount) == "number" and amount >= 0 and amount < 1000000 then
+      if CTD.logistics and CTD.logistics.keepHauledWeapon(item) and type(amount) == "number" and amount >= 0 and amount < 1000000 then
         pcall(function() wh:setItem(item, amount) end)
       end
     end
@@ -901,7 +901,7 @@ function dcs.readPadStock(name, tracked)
   if type(fuel) ~= "number" or fuel < 0 or fuel >= 1000000 then return nil end
   local missiles = {}
   local function keep(item, amount)
-    if RH.logistics and RH.logistics.keepHauledWeapon(item) and type(amount) == "number" and amount > 0 and amount < 1000000 then
+    if CTD.logistics and CTD.logistics.keepHauledWeapon(item) and type(amount) == "number" and amount > 0 and amount < 1000000 then
       missiles[item] = amount
     end
   end
@@ -949,7 +949,7 @@ end
 -- Shelf items get their supply count. Air-to-ground missiles, bombs, and torpedoes get the saved amount, or 0.
 function dcs.seedFarpSupplies(wh, stock)
   local weapons = ENUMS and ENUMS.Storage and ENUMS.Storage.weapons
-  if not weapons or not RH.logistics or not RH.logistics.farpSupplyCount or not wh or not wh.setItem then return end
+  if not weapons or not CTD.logistics or not CTD.logistics.farpSupplyCount or not wh or not wh.setItem then return end
   local saved = stock and stock.missiles or {}
   local function visit(category, group)
     if type(group) ~= "table" then return end
@@ -958,10 +958,10 @@ function dcs.seedFarpSupplies(wh, stock)
         visit(category, item)
       elseif type(item) == "string" then
         local count
-        if RH.logistics.keepHauledWeapon(item) then
+        if CTD.logistics.keepHauledWeapon(item) then
           count = type(saved[item]) == "number" and saved[item] or 0
         else
-          count = RH.logistics.farpSupplyCount(category, item)
+          count = CTD.logistics.farpSupplyCount(category, item)
         end
         if type(count) == "number" then pcall(function() wh:setItem(item, count) end) end
       end
@@ -972,8 +972,8 @@ end
 
 function dcs.topUpAirframes(wh)
   if not wh or not wh.setItem then return end
-  for typeName in pairs(RH.config.airframes or {}) do
-    local count = RH.logistics.farpAirframeCount(typeName)
+  for typeName in pairs(CTD.config.airframes or {}) do
+    local count = CTD.logistics.farpAirframeCount(typeName)
     -- Fixed wing stays off the shelf. Writing 0 does not remove it from an unlimited warehouse.
     if type(count) == "number" and count > 0 then
       pcall(function() wh:setItem(typeName, count) end)

@@ -9,7 +9,7 @@ Read `docs/FRAMEWORK.md` before editing. It is how this server is built and what
 
 The owner hosts a LAN multiplayer server from the DCS client on the same PC. The dedicated server is not in use yet. One DCS install cannot host and edit at the same time. Stop the mission before opening the Mission Editor.
 
-The server, missions, scripts, and docs are named Chuck's Thunderdome. Do not bring back the old name in a file, folder, message, or log line. Naming is in `docs/FRAMEWORK.md` under Names.
+The server, missions, scripts, and docs are named Chuck's Thunderdome. Do not bring back the old name or the `RH` tag in a file, folder, message, log line, or editor name. The tag is `CTD`. Only `tools/migrate/ctd_migrate.lua` names the old files, because it converts them. Naming is in `docs/FRAMEWORK.md` under Names.
 
 ## Paths
 
@@ -36,4 +36,4 @@ The server, missions, scripts, and docs are named Chuck's Thunderdome. Do not br
 - A hook `net.dostring_in('mission', 'return ...')` does not see mission globals. Call mission code with `a_do_script`.
 - The hook can write files. The mission script can write files only when MissionScripting.lua is desanitized.
 - Do not build the campaign file by rewriting the `.miz` that is currently open.
-- Keep the hidden trigger zone `RH_SAVE_COPY` in the campaign files. It marks a save copy.
+- Keep the hidden trigger zone `CTD_SAVE_COPY` in the campaign files. It marks a save copy.

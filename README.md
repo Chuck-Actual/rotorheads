@@ -83,27 +83,27 @@ optionally [SRS](http://dcssimpleradio.com/) for radios.
    Delete that folder to start a fresh campaign.
 
 Tune any number (lives, restart time, crate counts, capture radii, airframe capacities) in
-`mission/src/rh/config.lua`, or override it from the mission with `RH_CONFIG_OVERRIDES` without rebuilding.
+`mission/src/ctd/config.lua`, or override it from the mission with `CTD_CONFIG_OVERRIDES` without rebuilding.
 
 ## Develop the scripts
 
 The campaign logic is plain Lua 5.1 (the DCS scripting version). All DCS and MOOSE calls go through
-`mission/src/rh/dcs.lua`, so the rest is tested here against an in-memory fake.
+`mission/src/ctd/dcs.lua`, so the rest is tested here against an in-memory fake.
 
 ```bash
 cd mission
 lua5.1 tests/run.lua      # 45 tests: factories, outposts, lives, logistics, convoy, markers, live map
-lua5.1 tools/build.lua    # bundles src/rh/*.lua into dist/thunderdome.lua
+lua5.1 tools/build.lua    # bundles src/ctd/*.lua into dist/thunderdome.lua
 ```
 
 | Path | Contents |
 | --- | --- |
-| `mission/src/rh/config.lua` | Every tunable value and template name |
-| `mission/src/rh/factories.lua`, `outposts.lua`, `redair.lua` | The REDFOR side of the war |
-| `mission/src/rh/logistics.lua`, `ctld.lua`, `csar.lua` | FARPs, LCs, MASH, crates, troops, rescue |
-| `mission/src/rh/lives.lua`, `markers.lua`, `convoy.lua` | Lives, F10 marker commands, side mission |
-| `mission/src/rh/livemap.lua`, `core.lua` | Live map export, events, scheduling, save files |
-| `mission/src/rh/dcs.lua` | The only file that touches the DCS / MOOSE API |
+| `mission/src/ctd/config.lua` | Every tunable value and template name |
+| `mission/src/ctd/factories.lua`, `outposts.lua`, `redair.lua` | The REDFOR side of the war |
+| `mission/src/ctd/logistics.lua`, `ctld.lua`, `csar.lua` | FARPs, LCs, MASH, crates, troops, rescue |
+| `mission/src/ctd/lives.lua`, `markers.lua`, `convoy.lua` | Lives, F10 marker commands, side mission |
+| `mission/src/ctd/livemap.lua`, `core.lua` | Live map export, events, scheduling, save files |
+| `mission/src/ctd/dcs.lua` | The only file that touches the DCS / MOOSE API |
 | `server/` | Server hook and example server settings |
 | `livemap/` | Next.js live map |
 

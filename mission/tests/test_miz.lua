@@ -1,6 +1,6 @@
 local function loadMiz()
-  RH_INFLATE = dofile("src/rh/inflate.lua")
-  return dofile("src/rh/miz.lua")
+  CTD_INFLATE = dofile("src/ctd/inflate.lua")
+  return dofile("src/ctd/miz.lua")
 end
 
 local function sampleMission()
@@ -22,9 +22,9 @@ local function sampleMission()
                   units = { { name = "Tank 1", type = "M-1 Abrams", x = 0, y = 0, unitId = 11, skill = "Excellent" } },
                 },
                 {
-                  name = "RH_TPL_BLUE_HMMWV_TOW",
+                  name = "CTD_TPL_BLUE_HMMWV_TOW",
                   x = 5, y = 5,
-                  units = { { name = "RH_TPL_BLUE_HMMWV_TOW", type = "Hummer", x = 5, y = 5, unitId = 12 } },
+                  units = { { name = "CTD_TPL_BLUE_HMMWV_TOW", type = "Hummer", x = 5, y = 5, unitId = 12 } },
                 },
               },
             },
@@ -50,7 +50,7 @@ T.test("editor patch adds a Humvee, moves a tank, and deletes a dead one", funct
     baseline = { ["Tank 1"] = true, ["Old Truck"] = true },
     objects = {
       { name = "Tank 1", kind = "vehicle", origin = "baseline", x = 30, y = 40, units = { { name = "Tank 1", x = 30, y = 40, heading = 1.5 } } },
-      { name = "RH_TPL_BLUE_HMMWV_TOW#001", kind = "vehicle", origin = "runtime", coalition = "blue", country = 2, x = 100, y = 200,
+      { name = "CTD_TPL_BLUE_HMMWV_TOW#001", kind = "vehicle", origin = "runtime", coalition = "blue", country = 2, x = 100, y = 200,
         units = { { name = "Humvee unit", type = "Hummer", x = 100, y = 200, heading = 0.2 } } },
       { name = "FARP 01", kind = "static", origin = "farp", coalition = "blue", country = 2, farp = true, type = "FARP",
         x = 8, y = 9, heading = 0, freq = 127.5 },
@@ -63,8 +63,8 @@ T.test("editor patch adds a Humvee, moves a tank, and deletes a dead one", funct
   T.eq(names["Tank 1"].x, 30)
   T.eq(names["Tank 1"].units[1].skill, "Excellent")
   T.eq(names["Tank 1"].route.points[1].action, "On Road")
-  T.ok(names["RH_TPL_BLUE_HMMWV_TOW"], "template stays")
-  T.ok(names["RH_TPL_BLUE_HMMWV_TOW#001"], "built humvee added")
+  T.ok(names["CTD_TPL_BLUE_HMMWV_TOW"], "template stays")
+  T.ok(names["CTD_TPL_BLUE_HMMWV_TOW#001"], "built humvee added")
   T.eq(names["Old Truck"], nil)
   T.eq(mission.coalition.blue.country[1].plane.group[1].name, "Viper")
   local statics = mission.coalition.blue.country[1].static.group
@@ -239,9 +239,9 @@ T.test("a marked FARP goes into CTD Syria Start.miz as a real pad with a limited
   os.execute(string.format("rm -rf %q", srcDir))
   local zones = {}
   for _, z in pairs(mission.triggers.zones) do zones[z.name] = z end
-  T.ok(zones.RH_SAVE_COPY, "the save marker is written")
-  T.eq(zones.RH_SAVE_COPY.properties[1].value, "1700000000")
-  T.ok(zones.RH_SAVE_COPY.hidden)
+  T.ok(zones.CTD_SAVE_COPY, "the save marker is written")
+  T.eq(zones.CTD_SAVE_COPY.properties[1].value, "1700000000")
+  T.ok(zones.CTD_SAVE_COPY.hidden)
   T.ok(next(wh.airports) ~= nil, "airfield warehouses are kept")
   os.execute(string.format("rm -rf %q", dir))
 end)
@@ -274,7 +274,7 @@ T.test("exporting the save copy again keeps one pad, one id, and one warehouse e
   T.eq(found["FARP Pinto#group"].units[1].unitId, padId, "the pad keeps its id")
   T.eq(wh.warehouses[padId].jet_fuel.InitFuel, 4, "the delivered fuel is shown")
   local markers = 0
-  for _, z in pairs(m2.triggers.zones) do if z.name == "RH_SAVE_COPY" then markers = markers + 1 end end
+  for _, z in pairs(m2.triggers.zones) do if z.name == "CTD_SAVE_COPY" then markers = markers + 1 end end
   T.eq(markers, 1)
   os.execute(string.format("rm -rf %q %q", dir1, dir2))
 end)
@@ -293,7 +293,7 @@ T.test("a saved unit that died leaves the file, and so does its warehouse entry"
   local found = staticsNamed(mission)
   T.eq(found["FARP Gone"], nil)
   T.eq(found["Built Truck"], nil)
-  T.ok(found["RH_TPL_BLUE_HMMWV_TOW"], "a template the save never held stays")
+  T.ok(found["CTD_TPL_BLUE_HMMWV_TOW"], "a template the save never held stays")
   local wh = miz.patchWarehouses({ warehouses = { [77] = { dynamicSpawn = true } } }, result, world)
   T.eq(wh.warehouses[77], nil)
 end)
@@ -437,6 +437,6 @@ T.test("every group in the campaign file has the fields the Mission Editor needs
   T.eq(groups["Carrier"], nil, "a ship that is not in the file is not invented")
   T.eq(groups["Stolen Name"], nil, "a group whose unit repeats a name already in the file stays out")
   for _, zone in pairs(mission.triggers.zones) do
-    if zone.name == "RH_SAVE_COPY" then T.eq(zone.heading, 0) end
+    if zone.name == "CTD_SAVE_COPY" then T.eq(zone.heading, 0) end
   end
 end)

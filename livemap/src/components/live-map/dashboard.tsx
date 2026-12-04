@@ -74,7 +74,7 @@ export function Dashboard() {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3">
         <div className="mr-auto flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-md bg-sky-600 font-mono text-sm font-black tracking-tighter text-white">
-            RH
+            CTD
           </div>
           <div>
             <h1 className="text-base font-semibold leading-tight">{s?.campaign ?? "Chuck's Thunderdome Live Map"}</h1>

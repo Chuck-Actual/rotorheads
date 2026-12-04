@@ -1,6 +1,6 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- F10 map marker commands:
 --   -illumination        illumination flares over the mark for several minutes
@@ -9,9 +9,9 @@ local util = RH.util
 --   -farp?               shows the 1 mile no-build circle around every FARP and Logistics Center
 --   -extract             downed pilots within 4 km (up to 4) walk to this mark for pickup
 local markers = { wpzones = {}, lastFarpQuery = -math.huge }
-RH.markers = markers
+CTD.markers = markers
 
-local function cfg() return RH.config.markers end
+local function cfg() return CTD.config.markers end
 
 function markers.parse(text)
   if type(text) ~= "string" then return nil end
@@ -34,8 +34,8 @@ function markers.illuminate(point)
   local function drop()
     burst = burst + 1
     local p = util.randomPointInCircle(point, 300)
-    RH.dcs.illumination(p, cfg().illuminationAltitude)
-    if burst < cfg().illuminationBursts then RH.after(cfg().illuminationSpacing, drop) end
+    CTD.dcs.illumination(p, cfg().illuminationAltitude)
+    if burst < cfg().illuminationBursts then CTD.after(cfg().illuminationSpacing, drop) end
   end
   drop()
 end
@@ -45,7 +45,7 @@ function markers.handle(e)
   if not command then return end
   local point = util.toVec2(e.pos)
   local reply = function(msg)
-    if e.initiatorName then RH.dcs.messageToUnit(e.initiatorName, msg, 10) else RH.dcs.message("blue", msg, 10) end
+    if e.initiatorName then CTD.dcs.messageToUnit(e.initiatorName, msg, 10) else CTD.dcs.message("blue", msg, 10) end
   end
 
   if command.cmd == "invalid" then
@@ -58,22 +58,22 @@ function markers.handle(e)
       reply("Smoke request denied: you must be within 15 km of the mark.")
       return
     end
-    RH.dcs.smoke(point, cfg().smokeColors[command.color])
+    CTD.dcs.smoke(point, cfg().smokeColors[command.color])
     reply(command.color:gsub("^%l", string.upper) .. " smoke deployed.")
   elseif command.cmd == "wpzone" then
     markers.wpzones[e.markId or (#markers.wpzones + 1)] = { point = point, coalition = e.coalition }
     reply("Waypoint zone set. Troops deployed within 1 NM will move here.")
   elseif command.cmd == "farp?" then
-    local now = RH.dcs.now()
+    local now = CTD.dcs.now()
     if now - markers.lastFarpQuery < 60 then
       reply("FARP circles are already displayed.")
       return
     end
     markers.lastFarpQuery = now
-    local n = RH.logistics.showFarpCircles()
+    local n = CTD.logistics.showFarpCircles()
     reply(string.format("Showing no-build circles around %d FARPs / LCs for 60 seconds.", n))
   elseif command.cmd == "extract" then
-    local moved = RH.csar and RH.csar.movePilotsTo(point, cfg().extractRange, cfg().extractMaxPilots) or 0
+    local moved = CTD.csar and CTD.csar.movePilotsTo(point, cfg().extractRange, cfg().extractMaxPilots) or 0
     reply(string.format("%d downed pilot(s) are moving to the extraction point.", moved))
   end
 end
@@ -92,9 +92,9 @@ function markers.wpzoneFor(point)
 end
 
 function markers.start()
-  RH.events.on("markAdded", markers.handle)
-  RH.events.on("markChanged", markers.handle)
-  RH.events.on("markRemoved", markers.onRemoved)
+  CTD.events.on("markAdded", markers.handle)
+  CTD.events.on("markChanged", markers.handle)
+  CTD.events.on("markRemoved", markers.onRemoved)
 end
 
 return markers

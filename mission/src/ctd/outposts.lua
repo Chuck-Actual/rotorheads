@@ -1,12 +1,12 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- REDFOR outposts (three stacked red containers). Destroying one opens a contested zone (yellow circle).
 -- Blue-only presence turns it blue, red-only presence turns it red. After a hidden timer the zone resolves:
 -- blue -> outpost captured and its area of operations stops being reinforced; red -> outpost repaired.
 local outposts = { list = {}, staticOwner = {}, areaOwner = {} }
-RH.outposts = outposts
+CTD.outposts = outposts
 
 local COLORS = {
   yellow = { line = { 1, 0.85, 0, 1 }, fill = { 1, 0.85, 0, 0.15 } },
@@ -14,22 +14,22 @@ local COLORS = {
   red = { line = { 1, 0, 0, 1 }, fill = { 1, 0, 0, 0.15 } },
 }
 
-local function cfg() return RH.config.outpost end
+local function cfg() return CTD.config.outpost end
 
 local function outpostState(name)
-  RH.state.outposts[name] = RH.state.outposts[name] or { status = "intact" }
-  return RH.state.outposts[name]
+  CTD.state.outposts[name] = CTD.state.outposts[name] or { status = "intact" }
+  return CTD.state.outposts[name]
 end
 
 function outposts.discover()
-  local prefix = RH.config.prefixes.outpost
+  local prefix = CTD.config.prefixes.outpost
   outposts.list, outposts.staticOwner, outposts.areaOwner = {}, {}, {}
-  for _, zone in ipairs(RH.dcs.zonesWithPrefix(prefix)) do
+  for _, zone in ipairs(CTD.dcs.zonesWithPrefix(prefix)) do
     local o = {
       name = zone.name,
       label = zone.name:sub(#prefix + 1),
       point = zone.point,
-      statics = RH.dcs.staticsInZone(zone, "red"),
+      statics = CTD.dcs.staticsInZone(zone, "red"),
       color = nil,
       timerEndsAt = nil,
     }
@@ -47,7 +47,7 @@ function outposts.applySavedState()
   for _, o in ipairs(outposts.list) do
     local st = outpostState(o.name)
     if st.status == "captured" then
-      for _, s in ipairs(o.statics) do RH.dcs.destroyStatic(s.name) end
+      for _, s in ipairs(o.statics) do CTD.dcs.destroyStatic(s.name) end
       outposts.drawCaptured(o)
     else
       st.status = "intact"
@@ -56,7 +56,7 @@ function outposts.applySavedState()
 end
 
 function outposts.drawCaptured(o)
-  RH.dcs.drawCircle("outpost-" .. o.name, "all", o.point, cfg().contestedRadius, COLORS.blue.line, COLORS.blue.fill,
+  CTD.dcs.drawCircle("outpost-" .. o.name, "all", o.point, cfg().contestedRadius, COLORS.blue.line, COLORS.blue.fill,
     "Captured outpost " .. o.label)
 end
 
@@ -78,7 +78,7 @@ end
 function outposts.allStaticsDead(o)
   if #o.statics == 0 then return false end
   for _, s in ipairs(o.statics) do
-    if RH.dcs.isStaticAlive(s.name) then return false end
+    if CTD.dcs.isStaticAlive(s.name) then return false end
   end
   return true
 end
@@ -87,11 +87,11 @@ function outposts.setColor(o, color)
   if o.color == color then return end
   o.color = color
   local c = COLORS[color]
-  RH.dcs.drawCircle("outpost-" .. o.name, "all", o.point, cfg().contestedRadius, c.line, c.fill, "Contested outpost " .. o.label)
+  CTD.dcs.drawCircle("outpost-" .. o.name, "all", o.point, cfg().contestedRadius, c.line, c.fill, "Contested outpost " .. o.label)
   if color == "yellow" then
     o.timerEndsAt = nil
   else
-    o.timerEndsAt = RH.dcs.now() + math.random(cfg().holdTimeMin, cfg().holdTimeMax)
+    o.timerEndsAt = CTD.dcs.now() + math.random(cfg().holdTimeMin, cfg().holdTimeMax)
   end
 end
 
@@ -101,15 +101,15 @@ function outposts.markDestroyed(o)
   st.status = "contested"
   o.color = nil
   outposts.setColor(o, "yellow")
-  RH.dcs.message("all", string.format("REDFOR outpost %s destroyed. Clear the zone and hold it with ground units to capture it.", o.label), 20)
-  if RH.redair then RH.redair.respondToOutpostLoss(o.point) end
-  RH.dcs.notify("outpost_destroyed", { outpost = o.label })
+  CTD.dcs.message("all", string.format("REDFOR outpost %s destroyed. Clear the zone and hold it with ground units to capture it.", o.label), 20)
+  if CTD.redair then CTD.redair.respondToOutpostLoss(o.point) end
+  CTD.dcs.notify("outpost_destroyed", { outpost = o.label })
 end
 
 function outposts.evaluateColor(o)
   local radius = cfg().contestedRadius
-  local red = #RH.dcs.groundUnitsInRadius("red", o.point, radius)
-  local blue = #RH.dcs.groundUnitsInRadius("blue", o.point, radius)
+  local red = #CTD.dcs.groundUnitsInRadius("red", o.point, radius)
+  local blue = #CTD.dcs.groundUnitsInRadius("blue", o.point, radius)
   if blue > 0 and red == 0 then return "blue" end
   if red > 0 and blue == 0 then return "red" end
   return "yellow"
@@ -121,20 +121,20 @@ function outposts.resolve(o)
     st.status = "captured"
     o.timerEndsAt = nil
     outposts.drawCaptured(o)
-    RH.dcs.message("all", string.format("Outpost %s captured! The REDFOR front has been pushed back.", o.label), 20)
-    RH.dcs.notify("outpost_captured", { outpost = o.label })
+    CTD.dcs.message("all", string.format("Outpost %s captured! The REDFOR front has been pushed back.", o.label), 20)
+    CTD.dcs.notify("outpost_captured", { outpost = o.label })
   elseif o.color == "red" then
     st.status = "intact"
     o.color = nil
     o.timerEndsAt = nil
-    for _, s in ipairs(o.statics) do RH.dcs.respawnStatic(s) end
-    RH.dcs.removeDrawing("outpost-" .. o.name)
-    RH.dcs.message("all", string.format("REDFOR has repaired outpost %s.", o.label), 15)
+    for _, s in ipairs(o.statics) do CTD.dcs.respawnStatic(s) end
+    CTD.dcs.removeDrawing("outpost-" .. o.name)
+    CTD.dcs.message("all", string.format("REDFOR has repaired outpost %s.", o.label), 15)
   end
 end
 
 function outposts.tick()
-  local now = RH.dcs.now()
+  local now = CTD.dcs.now()
   for _, o in ipairs(outposts.list) do
     local status = outposts.status(o)
     if status == "intact" and outposts.allStaticsDead(o) then
@@ -156,8 +156,8 @@ end
 function outposts.start()
   outposts.discover()
   outposts.applySavedState()
-  RH.events.on("dead", outposts.onDead)
-  RH.every(cfg().evaluateInterval, outposts.tick, 15)
+  CTD.events.on("dead", outposts.onDead)
+  CTD.every(cfg().evaluateInterval, outposts.tick, 15)
 end
 
 return outposts

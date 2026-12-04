@@ -1,26 +1,26 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- FARPs, Logistics Centers (LCs), MASHes, blue outposts and blue zones.
 -- FARPs hold a limited stock of generic crates. LCs (a FARP within 1 NM of an airfield) and ships have unlimited crates.
 local logistics = {}
-RH.logistics = logistics
+CTD.logistics = logistics
 
-local function fcfg() return RH.config.farp end
-local function mcfg() return RH.config.mash end
+local function fcfg() return CTD.config.farp end
+local function mcfg() return CTD.config.mash end
 
 -- FARPs ------------------------------------------------------------------------
 
 function logistics.farps()
   local list = {}
-  for _, name in ipairs(util.keys(RH.state.farps)) do table.insert(list, RH.state.farps[name]) end
+  for _, name in ipairs(util.keys(CTD.state.farps)) do table.insert(list, CTD.state.farps[name]) end
   return list
 end
 
 function logistics.register(name, point, opts)
   opts = opts or {}
-  local existing = RH.state.farps[name]
+  local existing = CTD.state.farps[name]
   if existing then
     -- The mission-editor zone wins over a saved position, so moving the zone moves the FARP.
     existing.x, existing.y = point.x, point.y
@@ -44,13 +44,13 @@ function logistics.register(name, point, opts)
     liquids = opts.liquids,
     ammoItems = opts.ammoItems,
   }
-  RH.state.farps[name] = farp
+  CTD.state.farps[name] = farp
   return farp
 end
 
 function logistics.discoverPlaced()
-  local prefix = RH.config.prefixes.farp
-  for _, zone in ipairs(RH.dcs.zonesWithPrefix(prefix)) do
+  local prefix = CTD.config.prefixes.farp
+  for _, zone in ipairs(CTD.dcs.zonesWithPrefix(prefix)) do
     local airbase = logistics.airfieldNear(zone.point, fcfg().lcAirfieldRadius)
     logistics.register(zone.name, zone.point, {
       lc = airbase ~= nil and airbase.coalition ~= "red",
@@ -75,7 +75,7 @@ function logistics.labelIsPlaceholder(label)
 end
 
 function logistics.farpNameInUse(label, except)
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if farp ~= except and (farp.label == label or farp.name == label) then return true end
   end
   return false
@@ -102,7 +102,7 @@ end
 
 -- Existing FARPs in the save get a bank name too. A logistics center keeps its own name.
 function logistics.assignFarpNames()
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     farp.loadZoneReady = nil
     if not farp.lc and not logistics.isBankName(farp.label) then
       local picked = logistics.pickFarpName(farp)
@@ -113,8 +113,8 @@ end
 
 function logistics.editorPads()
   local pads = {}
-  if not RH.dcs.staticObjects then return pads end
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  if not CTD.dcs.staticObjects then return pads end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     local kind = static.typeName or ""
     if (kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD") and static.side ~= "red" then
       table.insert(pads, static)
@@ -136,8 +136,8 @@ end
 
 function logistics.nearestTent(point, radius)
   local best, bestDist
-  if not RH.dcs.staticObjects then return nil end
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  if not CTD.dcs.staticObjects then return nil end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     if logistics.isTent(static) then
       local d = util.distance(static, point)
       if d <= radius and (not bestDist or d < bestDist) then best, bestDist = static, d end
@@ -166,21 +166,21 @@ local function registerEditorSite(name, point, index)
   })
 end
 
--- A pad or tent with no RH_FARP_ zone still holds crate stock. It is already in the mission, so it is not rebuilt.
+-- A pad or tent with no CTD_FARP_ zone still holds crate stock. It is already in the mission, so it is not rebuilt.
 function logistics.discoverEditorPads()
   for i, pad in ipairs(logistics.editorPads()) do
     registerEditorSite(pad.name, pad, i)
   end
-  if not RH.dcs.staticObjects then return end
+  if not CTD.dcs.staticObjects then return end
   local tents = {}
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     if logistics.isTent(static) then tents[#tents + 1] = static end
   end
   table.sort(tents, function(a, b) return (a.name or "") < (b.name or "") end)
   for _, tent in ipairs(tents) do
     if not logistics.pieceOfKnownFarp(tent.name) then
       local index = 0
-      for _ in pairs(RH.state.farps) do index = index + 1 end
+      for _ in pairs(CTD.state.farps) do index = index + 1 end
       local name = tent.name ~= "" and tent.name or "FARP"
       registerEditorSite(name, tent, index + 1)
     end
@@ -193,8 +193,8 @@ logistics.PAD_CLEAR_STATIC = 40
 logistics.PAD_CLEAR_UNIT = 35
 
 function logistics.clearPads()
-  if not RH.dcs.staticObjects then return {} end
-  local statics = RH.dcs.staticObjects()
+  if not CTD.dcs.staticObjects then return {} end
+  local statics = CTD.dcs.staticObjects()
   local pads, keep = {}, {}
   for _, static in ipairs(statics) do
     local kind = static.typeName or ""
@@ -203,7 +203,7 @@ function logistics.clearPads()
       keep[static.name] = true
     end
   end
-  for farpName in pairs(RH.state.farps) do
+  for farpName in pairs(CTD.state.farps) do
     for piece in pairs(logistics.pieceNames(farpName)) do keep[piece] = true end
   end
   local removed = {}
@@ -211,17 +211,17 @@ function logistics.clearPads()
     for _, static in ipairs(statics) do
       if not keep[static.name] and util.distance(static, pad) <= logistics.PAD_CLEAR_STATIC then
         keep[static.name] = true
-        RH.dcs.destroyStatic(static.name)
+        CTD.dcs.destroyStatic(static.name)
         removed[#removed + 1] = static.name
         util.log("cleared %s (%s) off pad %s", static.name, static.typeName or "?", pad.name)
       end
     end
-    if RH.dcs.groundUnitsInRadius and RH.dcs.destroyUnit then
+    if CTD.dcs.groundUnitsInRadius and CTD.dcs.destroyUnit then
       for _, side in ipairs({ "blue", "neutral", "red" }) do
-        for _, unit in ipairs(RH.dcs.groundUnitsInRadius(side, pad, logistics.PAD_CLEAR_UNIT) or {}) do
+        for _, unit in ipairs(CTD.dcs.groundUnitsInRadius(side, pad, logistics.PAD_CLEAR_UNIT) or {}) do
           if not keep[unit.name] and not logistics.isServiceHumvee(unit) then
             keep[unit.name] = true
-            RH.dcs.destroyUnit(unit.name)
+            CTD.dcs.destroyUnit(unit.name)
             removed[#removed + 1] = unit.name
             util.log("cleared %s (%s) off pad %s", unit.name, unit.typeName or "?", pad.name)
           end
@@ -229,8 +229,8 @@ function logistics.clearPads()
       end
     end
   end
-  if #removed > 0 and RH.dcs.message then
-    RH.dcs.message("all", string.format("THUNDERDOME: cleared %d crate(s) or vehicle(s) sitting on FARP landing spots so helicopters can spawn.", #removed), 20)
+  if #removed > 0 and CTD.dcs.message then
+    CTD.dcs.message("all", string.format("THUNDERDOME: cleared %d crate(s) or vehicle(s) sitting on FARP landing spots so helicopters can spawn.", #removed), 20)
   end
   return removed
 end
@@ -238,7 +238,7 @@ end
 -- "FARP Pinto Tent" belongs to FARP Pinto even after the pad is moved away from it in the editor.
 function logistics.pieceOfKnownFarp(name)
   if type(name) ~= "string" then return false end
-  for farpName, farp in pairs(RH.state.farps) do
+  for farpName, farp in pairs(CTD.state.farps) do
     if not farp.editor and name ~= farpName and logistics.pieceNames(farpName)[name] then return true end
   end
   return false
@@ -253,7 +253,7 @@ end
 
 function logistics.isServiceHumvee(unit)
   local name = unit.name or ""
-  if string.find(name, "RH_TPL_", 1, true) or string.find(name, "#", 1, true) then return false end
+  if string.find(name, "CTD_TPL_", 1, true) or string.find(name, "#", 1, true) then return false end
   local kind = unit.typeName or ""
   if kind == "Hummer" or kind == "M1025 HMMWV" then return true end
   return string.sub(name, -7) == " Humvee"
@@ -265,9 +265,9 @@ function logistics.oneHumvee(farp)
   local point = logistics.humveePoint(farp)
   local named = (farp.name or "FARP") .. " Humvee"
   local keep
-  if RH.dcs.groundUnitsInRadius then
+  if CTD.dcs.groundUnitsInRadius then
     local bestDist
-    for _, unit in ipairs(RH.dcs.groundUnitsInRadius("blue", farp, 150) or {}) do
+    for _, unit in ipairs(CTD.dcs.groundUnitsInRadius("blue", farp, 150) or {}) do
       local pos = unit.pos or unit
       if logistics.isServiceHumvee(unit) and util.distance(pos, point) <= 120 then
         local d = util.distance(pos, point)
@@ -276,33 +276,33 @@ function logistics.oneHumvee(farp)
         if nearer or sameSpot then keep, bestDist = unit.name, d end
       end
     end
-    for _, unit in ipairs(RH.dcs.groundUnitsInRadius("blue", farp, 150) or {}) do
+    for _, unit in ipairs(CTD.dcs.groundUnitsInRadius("blue", farp, 150) or {}) do
       local pos = unit.pos or unit
       if unit.name ~= keep and logistics.isServiceHumvee(unit) and util.distance(pos, point) <= 120 then
-        if RH.dcs.destroyNamed then RH.dcs.destroyNamed(unit.name) end
-        if RH.dcs.destroyUnit then RH.dcs.destroyUnit(unit.name) end
+        if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(unit.name) end
+        if CTD.dcs.destroyUnit then CTD.dcs.destroyUnit(unit.name) end
       end
     end
   end
-  if not keep and RH.dcs.objectExists and RH.dcs.spawnVehicle and not RH.dcs.objectExists(named) then
-    RH.dcs.spawnVehicle(named, "Hummer", point, 90)
+  if not keep and CTD.dcs.objectExists and CTD.dcs.spawnVehicle and not CTD.dcs.objectExists(named) then
+    CTD.dcs.spawnVehicle(named, "Hummer", point, 90)
   end
 end
 
 function logistics.trimHumvees()
-  for _, farp in pairs(RH.state.farps or {}) do
+  for _, farp in pairs(CTD.state.farps or {}) do
     logistics.oneHumvee(farp)
   end
 end
 
 -- The editor FARP already has the tent and the pad. It still needs the Humvee the rearm window uses.
 function logistics.equipEditorFarps()
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if farp.editor and not farp.lc and not farp.pending then
       logistics.oneHumvee(farp)
-      if RH.dcs.airbases and RH.dcs.writePadStock then
+      if CTD.dcs.airbases and CTD.dcs.writePadStock then
         local pad, padDist
-        for _, ab in ipairs(RH.dcs.airbases()) do
+        for _, ab in ipairs(CTD.dcs.airbases()) do
           if ab.kind == "helipad" and ab.coalition ~= "red" then
             local d = util.distance(ab.point, farp)
             if d <= 400 and (not padDist or d < padDist) then pad, padDist = ab, d end
@@ -321,7 +321,7 @@ end
 -- Player-built FARPs are left alone. An existing save is promoted when the tent is close enough.
 function logistics.refreshPlacedCenters()
   local radius = fcfg().placedLcRadius or fcfg().lcAirfieldRadius
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if not farp.built and not farp.pending and not farp.editor then
       local points = { { x = farp.x, y = farp.y } }
       for _, lp in ipairs(farp.loadPoints or {}) do table.insert(points, lp) end
@@ -340,7 +340,7 @@ end
 
 function logistics.airfieldNear(point, radius)
   local best, bestDist
-  for _, ab in ipairs(RH.dcs.airbases()) do
+  for _, ab in ipairs(CTD.dcs.airbases()) do
     if ab.kind == "airdrome" and ab.logistics ~= false then
       local d = util.distance(ab.point, point)
       if d <= radius and (not bestDist or d < bestDist) then best, bestDist = ab, d end
@@ -352,7 +352,7 @@ end
 function logistics.farpAt(point, radius)
   radius = radius or fcfg().zoneRadius
   local best, bestDist
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     local d = util.distance(farp, point)
     local covered = d <= radius
     if not covered then
@@ -383,22 +383,22 @@ end
 
 -- A normal crate returned at a tent is worth 1. A general-supply crate is worth 5, per the wiki.
 function logistics.crateWorth(name)
-  if logistics.isGeneralSupply(name) then return fcfg().generalSupplyWorth or RH.config.kits.generalSupply.worth or 5 end
+  if logistics.isGeneralSupply(name) then return fcfg().generalSupplyWorth or CTD.config.kits.generalSupply.worth or 5 end
   return 1
 end
 
 function logistics.displayName(farp)
   if type(farp) == "table" and farp.label then return farp.label end
   local name = type(farp) == "table" and farp.name or farp or ""
-  local prefix = RH.config.prefixes.farp
+  local prefix = CTD.config.prefixes.farp
   if util.startsWith(name, prefix) then return "FARP " .. name:sub(#prefix + 1):gsub("_", " ") end
   return name
 end
 
 function logistics.labelPoint(farp)
   local anchor = farp
-  if RH.dcs.staticObjects then
-    for _, static in ipairs(RH.dcs.staticObjects()) do
+  if CTD.dcs.staticObjects then
+    for _, static in ipairs(CTD.dcs.staticObjects()) do
       if static.name == farp.name then anchor = static break end
     end
   end
@@ -414,11 +414,11 @@ function logistics.mapLabelText(farp)
 end
 
 function logistics.refreshMapLabels()
-  if not RH.dcs.drawLabel then return end
+  if not CTD.dcs.drawLabel then return end
   for _, farp in ipairs(logistics.farps()) do
     farp.stockMark = nil
     if farp.x and farp.y then
-      local ok, err = pcall(RH.dcs.drawLabel, "farp-stock-" .. farp.name, "blue", logistics.labelPoint(farp), logistics.mapLabelText(farp), 18)
+      local ok, err = pcall(CTD.dcs.drawLabel, "farp-stock-" .. farp.name, "blue", logistics.labelPoint(farp), logistics.mapLabelText(farp), 18)
       if not ok then util.log("FARP label %s failed: %s", tostring(farp.name), tostring(err)) end
     end
   end
@@ -434,7 +434,7 @@ function logistics.returnCrates(farp, n)
 end
 
 local function airfieldHasLC(airfieldName)
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if farp.lc and farp.airbase == airfieldName then return true end
   end
   return false
@@ -455,7 +455,7 @@ function logistics.validateFarpSite(point)
   end
 
   local mile = fcfg().minSeparation
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     local d = util.distance(farp, point)
     if d < mile then
       local what = farp.lc and "Logistics Center" or "FARP"
@@ -463,7 +463,7 @@ function logistics.validateFarpSite(point)
     end
   end
 
-  for _, ab in ipairs(RH.dcs.airbases()) do
+  for _, ab in ipairs(CTD.dcs.airbases()) do
     if ab.kind == "airdrome" and ab.logistics ~= false and util.distance(ab.point, point) < fcfg().minDistanceFarp and not airfieldHasLC(ab.name) then
       return false, "within 1 NM of " .. ab.name .. ", which has no Logistics Center yet"
     end
@@ -493,20 +493,20 @@ function logistics.buildFarp(point, builtBy)
     crates = kind == "lc" and -1 or 0,
     label = kind == "lc" and nil or name,
   })
-  RH.dcs.drawCircle("pending-" .. name, "blue", farp, 600, { 0, 0.7, 1, 1 }, { 0, 0.7, 1, 0.15 }, name .. " (next restart)")
-  RH.dcs.smoke(farp, RH.config.markers.smokeColors.green)
-  if RH.persistence and RH.persistence.save then RH.persistence.save() end
-  RH.dcs.message("blue", string.format(
+  CTD.dcs.drawCircle("pending-" .. name, "blue", farp, 600, { 0, 0.7, 1, 1 }, { 0, 0.7, 1, 0.15 }, name .. " (next restart)")
+  CTD.dcs.smoke(farp, CTD.config.markers.smokeColors.green)
+  if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  CTD.dcs.message("blue", string.format(
     "%s marked %s and saved it. It is written into the next campaign file as a real FARP: pad, tent, Humvee, fuel depot, and ammo dump. It is up after the next restart.",
     builtBy or "A pilot", name), 30)
-  RH.dcs.notify("farp_marked", { farp = name, kind = kind })
+  CTD.dcs.notify("farp_marked", { farp = name, kind = kind })
   return farp
 end
 
 -- Spawn every FARP that was marked on an earlier run. Fuel and ammo come from the save, which is empty the first time.
 function logistics.farpNear(point, radius)
   local best, bestDist
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if (farp.pending or farp.built) and not farp.lc then
       local d = util.distance(farp, point)
       if d <= radius and (not bestDist or d < bestDist) then best, bestDist = farp, d end
@@ -527,8 +527,8 @@ end
 function logistics.editorSiteAt(point, ignoreNames, radius)
   radius = radius or 400
   ignoreNames = ignoreNames or {}
-  if not RH.dcs.staticObjects then return nil end
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  if not CTD.dcs.staticObjects then return nil end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     if not ignoreNames[static.name or ""] then
       local kind = static.typeName or ""
       local display = string.lower(kind .. " " .. (static.display or ""))
@@ -545,7 +545,7 @@ end
 -- Drop that copy. The editor pad keeps the crate count.
 function logistics.dropStackedFarps()
   local dropped = {}
-  for name, farp in pairs(RH.state.farps) do
+  for name, farp in pairs(CTD.state.farps) do
     if (farp.pending or farp.built) and not farp.lc and not farp.editor then
       if logistics.editorSiteAt(farp, logistics.pieceNames(name), 400) then
         dropped[#dropped + 1] = name
@@ -555,8 +555,8 @@ function logistics.dropStackedFarps()
   table.sort(dropped)
   for _, name in ipairs(dropped) do
     local pieces = logistics.pieceNames(name)
-    RH.state.farps[name] = nil
-    local saved = RH.state.world
+    CTD.state.farps[name] = nil
+    local saved = CTD.state.world
     if saved and saved.objects then
       local kept = {}
       for _, obj in ipairs(saved.objects) do
@@ -564,30 +564,30 @@ function logistics.dropStackedFarps()
       end
       saved.objects = kept
     end
-    if RH.dcs.destroyNamed then
-      for pieceName in pairs(pieces) do RH.dcs.destroyNamed(pieceName) end
+    if CTD.dcs.destroyNamed then
+      for pieceName in pairs(pieces) do CTD.dcs.destroyNamed(pieceName) end
     end
-    if RH.dcs.removeDrawing then
-      RH.dcs.removeDrawing("farp-stock-" .. name)
-      RH.dcs.removeDrawing("pending-" .. name)
+    if CTD.dcs.removeDrawing then
+      CTD.dcs.removeDrawing("farp-stock-" .. name)
+      CTD.dcs.removeDrawing("pending-" .. name)
     end
   end
-  if #dropped > 0 and RH.persistence and RH.persistence.save then RH.persistence.save() end
+  if #dropped > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
   return dropped
 end
 
 -- In a save copy every built FARP is already a pad in the file. One that is missing was deleted in the editor.
 -- A marked FARP with no pad still spawns, so a crash before the next export does not lose it.
 function logistics.dropDeletedFarps()
-  if not (RH.world and RH.world.hostingSaveCopy) or not RH.dcs.objectExists then return {} end
+  if not (CTD.world and CTD.world.hostingSaveCopy) or not CTD.dcs.objectExists then return {} end
   local removed = {}
   local where = {}
-  for _, static in ipairs(RH.dcs.staticObjects and RH.dcs.staticObjects() or {}) do
+  for _, static in ipairs(CTD.dcs.staticObjects and CTD.dcs.staticObjects() or {}) do
     if static.name then where[static.name] = static end
   end
-  for name, farp in pairs(RH.state.farps) do
+  for name, farp in pairs(CTD.state.farps) do
     if farp.built and not farp.pending and not farp.editor then
-      if not RH.dcs.objectExists(name) then
+      if not CTD.dcs.objectExists(name) then
         removed[#removed + 1] = name
       elseif where[name] and where[name].x and where[name].y then
         -- A pad moved in the editor takes its load zone and map label with it.
@@ -597,12 +597,12 @@ function logistics.dropDeletedFarps()
   end
   table.sort(removed)
   for _, name in ipairs(removed) do
-    RH.state.farps[name] = nil
-    if RH.state.padStock then RH.state.padStock[name] = nil end
+    CTD.state.farps[name] = nil
+    if CTD.state.padStock then CTD.state.padStock[name] = nil end
     for pieceName in pairs(logistics.pieceNames(name)) do
-      if pieceName ~= name and RH.dcs.destroyNamed then RH.dcs.destroyNamed(pieceName) end
+      if pieceName ~= name and CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
     end
-    if RH.dcs.removeDrawing then RH.dcs.removeDrawing("farp-stock-" .. name) end
+    if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("farp-stock-" .. name) end
     util.log("%s was removed in the Mission Editor, so it is no longer a FARP", name)
   end
   return removed
@@ -611,32 +611,32 @@ end
 function logistics.spawnBuilt()
   logistics.sessionSpawned = {}
   local marked = {}
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     if farp.pending or farp.built then table.insert(marked, farp) end
   end
   if #marked == 0 then
-    RH.dcs.message("blue", "No marked FARP in the save.", 20)
+    CTD.dcs.message("blue", "No marked FARP in the save.", 20)
     return
   end
   for _, farp in ipairs(marked) do
-    local ok, err = pcall(RH.dcs.spawnFarp, farp)
+    local ok, err = pcall(CTD.dcs.spawnFarp, farp)
     if ok then
       logistics.sessionSpawned[farp.name] = true
       farp.pending = false
       farp.built = true
-      RH.dcs.removeDrawing("pending-" .. farp.name)
+      CTD.dcs.removeDrawing("pending-" .. farp.name)
       local stock = logistics.hasWarehouseStock(farp) and "Fuel and ammo restored from the save." or "No fuel or ammo yet."
-      RH.dcs.message("blue", farp.name .. " is up. Dynamic spawn. " .. stock, 25)
+      CTD.dcs.message("blue", farp.name .. " is up. Dynamic spawn. " .. stock, 25)
     else
       util.log("spawn %s failed: %s", farp.name, tostring(err))
-      RH.dcs.message("blue", string.format("%s is in the save but did not spawn: %s", farp.name, tostring(err)), 30)
+      CTD.dcs.message("blue", string.format("%s is in the save but did not spawn: %s", farp.name, tostring(err)), 30)
     end
   end
 end
 
 function logistics.captureStocks()
-  if RH.dcs.farpPads then
-    for _, name in ipairs(RH.dcs.farpPads()) do
+  if CTD.dcs.farpPads then
+    for _, name in ipairs(CTD.dcs.farpPads()) do
       if logistics.padHold[name] == nil then logistics.writeLimitedStock(name) end
     end
   end
@@ -648,28 +648,28 @@ end
 logistics.padHold = {}
 
 function logistics.padIsLimited(name)
-  local farp = RH.state.farps and RH.state.farps[name]
+  local farp = CTD.state.farps and CTD.state.farps[name]
   if farp and farp.lc then return false end
   return true
 end
 
 function logistics.ensurePadStock(name)
-  RH.state.padStock = RH.state.padStock or {}
-  local saved = RH.state.padStock[name]
+  CTD.state.padStock = CTD.state.padStock or {}
+  local saved = CTD.state.padStock[name]
   if type(saved) == "table" and saved.granted and type(saved.fuelKg) == "number" and type(saved.missiles) == "table" then
     return saved, false
   end
-  local farp = RH.state.farps and RH.state.farps[name]
+  local farp = CTD.state.farps and CTD.state.farps[name]
   if farp and type(farp.liquids) == "table" then
     local fuel = farp.liquids[0] or farp.liquids["0"]
     if type(fuel) == "number" and fuel >= 0 and fuel < 1000000 then
       local stock = { fuelKg = fuel, missiles = farp.ammoItems or {}, granted = true }
-      RH.state.padStock[name] = stock
+      CTD.state.padStock[name] = stock
       return stock, false
     end
   end
   local stock = { fuelKg = 0, missiles = {}, granted = true }
-  RH.state.padStock[name] = stock
+  CTD.state.padStock[name] = stock
   return stock, true
 end
 
@@ -677,8 +677,8 @@ function logistics.stockToWrite(name)
   local stock = logistics.ensurePadStock(name)
   local missiles = {}
   for item, amount in pairs(stock.missiles or {}) do missiles[item] = amount end
-  if type(RH.state.warehouseWipe) == "table" then
-    for item, amount in pairs(RH.state.warehouseWipe) do
+  if type(CTD.state.warehouseWipe) == "table" then
+    for item, amount in pairs(CTD.state.warehouseWipe) do
       if missiles[item] == nil then missiles[item] = amount end
     end
   end
@@ -687,16 +687,16 @@ end
 
 -- One launch clears every saved FARP tank. Later deliveries stay, including across the next restart.
 function logistics.clearCarriedStock()
-  if RH.state.warehouseReset == 1 then
+  if CTD.state.warehouseReset == 1 then
     -- An empty weapon list in the campaign file made DCS report 100 of every weapon, and that 100 was saved as a delivery.
-    if RH.state.a2gDefaultCleared then return end
-    for _, saved in pairs(RH.state.padStock or {}) do
+    if CTD.state.a2gDefaultCleared then return end
+    for _, saved in pairs(CTD.state.padStock or {}) do
       if type(saved) == "table" then saved.missiles = {} end
     end
-    for _, farp in pairs(RH.state.farps or {}) do
+    for _, farp in pairs(CTD.state.farps or {}) do
       if type(farp) == "table" and not farp.lc then farp.ammoItems = nil end
     end
-    RH.state.a2gDefaultCleared = true
+    CTD.state.a2gDefaultCleared = true
     return
   end
   local wipe = {
@@ -704,12 +704,12 @@ function logistics.clearCarriedStock()
     ["weapons.missiles.AGM_114L"] = 0,
     ["weapons.missiles.Vikhr_M"] = 0,
   }
-  for _, saved in pairs(RH.state.padStock or {}) do
+  for _, saved in pairs(CTD.state.padStock or {}) do
     if type(saved) == "table" and type(saved.missiles) == "table" then
       for item in pairs(saved.missiles) do wipe[item] = 0 end
     end
   end
-  for _, farp in pairs(RH.state.farps or {}) do
+  for _, farp in pairs(CTD.state.farps or {}) do
     if type(farp) == "table" and not farp.lc then
       if type(farp.ammoItems) == "table" then
         for item in pairs(farp.ammoItems) do wipe[item] = 0 end
@@ -718,24 +718,24 @@ function logistics.clearCarriedStock()
       farp.ammoItems = nil
     end
   end
-  RH.state.padStock = {}
-  RH.state.warehouseWipe = wipe
-  RH.state.warehouseReset = 1
-  RH.state.a2gDefaultCleared = true
+  CTD.state.padStock = {}
+  CTD.state.warehouseWipe = wipe
+  CTD.state.warehouseReset = 1
+  CTD.state.a2gDefaultCleared = true
 end
 
 function logistics.writeLimitedStock(name)
-  if not logistics.padIsLimited(name) or not RH.dcs.writePadStock then return end
+  if not logistics.padIsLimited(name) or not CTD.dcs.writePadStock then return end
   local stock = logistics.stockToWrite(name)
-  local wrote = RH.dcs.writePadStock(name, stock)
-  if RH.dcs.restockPad then RH.dcs.restockPad(name, stock) end
+  local wrote = CTD.dcs.writePadStock(name, stock)
+  if CTD.dcs.restockPad then CTD.dcs.restockPad(name, stock) end
   -- Nothing is read back until this write has had time to replace the default 100s.
-  if wrote and logistics.padHold[name] == nil then logistics.padHold[name] = RH.dcs.now() + 25 end
+  if wrote and logistics.padHold[name] == nil then logistics.padHold[name] = CTD.dcs.now() + 25 end
 end
 
 function logistics.syncPads()
-  if not RH.dcs.farpPads then return end
-  for _, name in ipairs(RH.dcs.farpPads()) do
+  if not CTD.dcs.farpPads then return end
+  for _, name in ipairs(CTD.dcs.farpPads()) do
     logistics.writeLimitedStock(name)
   end
 end
@@ -743,9 +743,9 @@ end
 function logistics.storePadReading(name, live)
   live.missiles = live.missiles or {}
   live.granted = true
-  RH.state.padStock = RH.state.padStock or {}
-  RH.state.padStock[name] = live
-  local farp = RH.state.farps and RH.state.farps[name]
+  CTD.state.padStock = CTD.state.padStock or {}
+  CTD.state.padStock[name] = live
+  local farp = CTD.state.farps and CTD.state.farps[name]
   if farp and not farp.lc then
     farp.liquids = { [0] = live.fuelKg }
     farp.ammoItems = live.missiles
@@ -753,21 +753,21 @@ function logistics.storePadReading(name, live)
 end
 
 function logistics.capturePads()
-  if not RH.dcs.readPadStock then return end
+  if not CTD.dcs.readPadStock then return end
   local names = {}
-  for name in pairs(RH.state.padStock or {}) do names[name] = true end
+  for name in pairs(CTD.state.padStock or {}) do names[name] = true end
   for name in pairs(logistics.sessionSpawned or {}) do names[name] = true end
-  if RH.dcs.farpPads then
-    for _, name in ipairs(RH.dcs.farpPads()) do names[name] = true end
+  if CTD.dcs.farpPads then
+    for _, name in ipairs(CTD.dcs.farpPads()) do names[name] = true end
   end
   for name in pairs(names) do
     local hold = logistics.padHold[name]
-    local ready = hold ~= nil and RH.dcs.now() >= hold
+    local ready = hold ~= nil and CTD.dcs.now() >= hold
     if logistics.padIsLimited(name) and ready then
-      local saved = RH.state.padStock and RH.state.padStock[name]
+      local saved = CTD.state.padStock and CTD.state.padStock[name]
       local tracked = saved and saved.missiles
-      if not tracked and RH.state.farps[name] then tracked = RH.state.farps[name].ammoItems end
-      local live = RH.dcs.readPadStock(name, tracked)
+      if not tracked and CTD.state.farps[name] then tracked = CTD.state.farps[name].ammoItems end
+      local live = CTD.dcs.readPadStock(name, tracked)
       if live then logistics.storePadReading(name, live) end
     end
   end
@@ -880,7 +880,7 @@ end
 
 -- Helicopters are restocked. Fixed wing is cleared so it cannot dynamic-spawn at a FARP.
 function logistics.farpAirframeCount(typeName)
-  local info = (RH.config.airframes or {})[typeName]
+  local info = (CTD.config.airframes or {})[typeName]
   if type(info) ~= "table" or info.fixedWing then return 0 end
   return fcfg().airframes or 999
 end
@@ -911,14 +911,14 @@ end
 
 function logistics.showFarpCircles()
   local ids = {}
-  for _, farp in pairs(RH.state.farps) do
+  for _, farp in pairs(CTD.state.farps) do
     local id = "farp?-" .. farp.name
     local radius = fcfg().minSeparation
-    RH.dcs.drawCircle(id, "blue", farp, radius, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.12 }, farp.name)
+    CTD.dcs.drawCircle(id, "blue", farp, radius, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.12 }, farp.name)
     table.insert(ids, id)
   end
-  RH.after(fcfg().displayCirclesFor, function()
-    for _, id in ipairs(ids) do RH.dcs.removeDrawing(id) end
+  CTD.after(fcfg().displayCirclesFor, function()
+    for _, id in ipairs(ids) do CTD.dcs.removeDrawing(id) end
   end)
   return #ids
 end
@@ -927,17 +927,17 @@ end
 
 function logistics.blueZones()
   local zones = {}
-  for _, z in ipairs(RH.dcs.zonesWithPrefix(RH.config.prefixes.blueZone)) do
+  for _, z in ipairs(CTD.dcs.zonesWithPrefix(CTD.config.prefixes.blueZone)) do
     table.insert(zones, { name = z.name, point = z.point, radius = z.radius })
   end
-  if RH.outposts then
-    for _, o in ipairs(RH.outposts.list) do
-      if RH.outposts.status(o) == "captured" then
-        table.insert(zones, { name = o.name, point = o.point, radius = RH.config.outpost.contestedRadius * 2 })
+  if CTD.outposts then
+    for _, o in ipairs(CTD.outposts.list) do
+      if CTD.outposts.status(o) == "captured" then
+        table.insert(zones, { name = o.name, point = o.point, radius = CTD.config.outpost.contestedRadius * 2 })
       end
     end
   end
-  for name, bo in pairs(RH.state.blueOutposts) do
+  for name, bo in pairs(CTD.state.blueOutposts) do
     table.insert(zones, { name = name, point = { x = bo.x, y = bo.y }, radius = bo.radius })
   end
   return zones
@@ -951,11 +951,11 @@ function logistics.inBlueZone(point)
 end
 
 function logistics.buildBlueOutpost(point, builtBy)
-  local n = util.count(RH.state.blueOutposts) + 1
+  local n = util.count(CTD.state.blueOutposts) + 1
   local name = string.format("Blue Outpost %02d", n)
-  RH.state.blueOutposts[name] = { x = point.x, y = point.y, radius = 5000 }
-  RH.dcs.drawCircle("blueoutpost-" .. name, "blue", point, 5000, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
-  RH.dcs.message("blue", string.format("%s established %s. The blue zone has grown.", builtBy or "A pilot", name), 15)
+  CTD.state.blueOutposts[name] = { x = point.x, y = point.y, radius = 5000 }
+  CTD.dcs.drawCircle("blueoutpost-" .. name, "blue", point, 5000, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
+  CTD.dcs.message("blue", string.format("%s established %s. The blue zone has grown.", builtBy or "A pilot", name), 15)
   return name
 end
 
@@ -975,7 +975,7 @@ function logistics.mashSiteNear(point)
   local function close(pos)
     return pos and pos.x ~= nil and util.distance(pos, point) <= reach
   end
-  for _, farp in pairs(RH.state.farps or {}) do
+  for _, farp in pairs(CTD.state.farps or {}) do
     if close(farp) then return farp end
     for _, spot in ipairs(farp.loadPoints or {}) do
       if close(spot) then return farp end
@@ -990,31 +990,31 @@ function logistics.validateMashSite(point)
 end
 
 function logistics.registerMash(name, point, playerBuilt)
-  local existing = RH.state.mashes[name]
+  local existing = CTD.state.mashes[name]
   if existing then
     existing.x, existing.y = point.x, point.y
     if playerBuilt then existing.player = true end
     return existing
   end
-  RH.state.mashes[name] = { x = point.x, y = point.y, patients = 0, player = playerBuilt and true or nil }
-  return RH.state.mashes[name]
+  CTD.state.mashes[name] = { x = point.x, y = point.y, patients = 0, player = playerBuilt and true or nil }
+  return CTD.state.mashes[name]
 end
 
 function logistics.buildMash(point, builtBy)
   local ok, reason = logistics.validateMashSite(point)
   if not ok then return nil, reason end
-  local name = string.format("MASH %02d", util.count(RH.state.mashes) + 1)
+  local name = string.format("MASH %02d", util.count(CTD.state.mashes) + 1)
   local mash = logistics.registerMash(name, point, true)
-  RH.dcs.spawnMash(name, point)
+  CTD.dcs.spawnMash(name, point)
   logistics.refreshMashLabels()
-  RH.dcs.message("blue", string.format("%s built %s.", builtBy or "A pilot", logistics.mashCallsign(mash)), 15)
+  CTD.dcs.message("blue", string.format("%s built %s.", builtBy or "A pilot", logistics.mashCallsign(mash)), 15)
   return name
 end
 
 function logistics.nearestPlayerMash(point, radius)
   radius = radius or mcfg().packRadius or 100
   local bestName, best, bestDist
-  for name, mash in pairs(RH.state.mashes or {}) do
+  for name, mash in pairs(CTD.state.mashes or {}) do
     if mash.player then
       local d = util.distance(mash, point)
       if d <= radius and (not bestDist or d < bestDist) then
@@ -1027,11 +1027,11 @@ end
 
 -- Take one player MASH out of the campaign and delete its hospital tent. The crates are CTLD's job.
 function logistics.packMash(name)
-  local mash = RH.state.mashes and RH.state.mashes[name]
+  local mash = CTD.state.mashes and CTD.state.mashes[name]
   if not mash or not mash.player then return nil end
   local tentName = name .. " tent"
-  RH.state.mashes[name] = nil
-  local saved = RH.state.world
+  CTD.state.mashes[name] = nil
+  local saved = CTD.state.world
   if saved and saved.objects then
     local objects = {}
     for _, obj in ipairs(saved.objects) do
@@ -1040,23 +1040,23 @@ function logistics.packMash(name)
     saved.objects = objects
   end
   if saved and saved.baseline then saved.baseline[tentName] = nil end
-  if RH.dcs.staticObjects and RH.dcs.destroyStatic then
-    for _, static in ipairs(RH.dcs.staticObjects()) do
+  if CTD.dcs.staticObjects and CTD.dcs.destroyStatic then
+    for _, static in ipairs(CTD.dcs.staticObjects()) do
       local sameTent = static.name == tentName
       local leftover = logistics.isMashTent(static) and util.distance(static, mash) <= 30
-      if sameTent or leftover then RH.dcs.destroyStatic(static.name) end
+      if sameTent or leftover then CTD.dcs.destroyStatic(static.name) end
     end
-  elseif RH.dcs.destroyStatic then
-    RH.dcs.destroyStatic(tentName)
+  elseif CTD.dcs.destroyStatic then
+    CTD.dcs.destroyStatic(tentName)
   end
-  if RH.dcs.removeDrawing then RH.dcs.removeDrawing("mash-" .. name) end
+  if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("mash-" .. name) end
   return mash
 end
 
 function logistics.mashCallsign(mash)
   if not mash then return "MASH" end
   local grid = mash.grid
-  if not grid and RH.dcs.mgrsGrid then grid = RH.dcs.mgrsGrid(mash) end
+  if not grid and CTD.dcs.mgrsGrid then grid = CTD.dcs.mgrsGrid(mash) end
   if type(grid) == "string" and grid ~= "" then return "MASH " .. grid end
   return "MASH"
 end
@@ -1066,10 +1066,10 @@ function logistics.mashLabelPoint(mash)
 end
 
 function logistics.refreshMashLabels()
-  if not RH.dcs.drawLabel then return end
-  for name, mash in pairs(RH.state.mashes or {}) do
+  if not CTD.dcs.drawLabel then return end
+  for name, mash in pairs(CTD.state.mashes or {}) do
     if mash.player and mash.x then
-      local ok, err = pcall(RH.dcs.drawLabel, "mash-" .. name, "blue", logistics.mashLabelPoint(mash), "MASH", 16, nil, { 0.25, 0.62, 1, 1 })
+      local ok, err = pcall(CTD.dcs.drawLabel, "mash-" .. name, "blue", logistics.mashLabelPoint(mash), "MASH", 16, nil, { 0.25, 0.62, 1, 1 })
       if not ok then util.log("MASH label %s failed: %s", tostring(name), tostring(err)) end
     end
   end
@@ -1078,11 +1078,11 @@ end
 -- Editor zones and the save from the old MASH tent are not hospitals. Only a player build is.
 function logistics.spawnPlayerMashes()
   local keep = {}
-  for name, mash in pairs(RH.state.mashes or {}) do
+  for name, mash in pairs(CTD.state.mashes or {}) do
     if mash.player then keep[name] = mash end
   end
-  RH.state.mashes = keep
-  local saved = RH.state.world
+  CTD.state.mashes = keep
+  local saved = CTD.state.world
   if saved and saved.objects then
     local objects = {}
     for _, obj in ipairs(saved.objects) do
@@ -1095,26 +1095,26 @@ function logistics.spawnPlayerMashes()
       if logistics.isMashTent({ name = objName }) then saved.baseline[objName] = nil end
     end
   end
-  if RH.dcs.staticObjects and RH.dcs.destroyStatic then
-    for _, static in ipairs(RH.dcs.staticObjects()) do
-      if logistics.isMashTent(static) then RH.dcs.destroyStatic(static.name) end
+  if CTD.dcs.staticObjects and CTD.dcs.destroyStatic then
+    for _, static in ipairs(CTD.dcs.staticObjects()) do
+      if logistics.isMashTent(static) then CTD.dcs.destroyStatic(static.name) end
     end
   end
-  for name, mash in pairs(RH.state.mashes) do
-    RH.dcs.spawnMash(name, mash)
+  for name, mash in pairs(CTD.state.mashes) do
+    CTD.dcs.spawnMash(name, mash)
   end
   logistics.refreshMashLabels()
 end
 
 function logistics.mashAt(point, radius)
-  for name, m in pairs(RH.state.mashes) do
+  for name, m in pairs(CTD.state.mashes) do
     if util.distance(m, point) <= (radius or 500) then return name, m end
   end
 end
 
 -- Adds patients to a MASH up to capacity. Returns how many were admitted.
 function logistics.admitPatients(mashName, count)
-  local m = RH.state.mashes[mashName]
+  local m = CTD.state.mashes[mashName]
   if not m then return 0 end
   local admitted = math.max(0, math.min(count, mcfg().capacity - m.patients))
   m.patients = m.patients + admitted
@@ -1122,7 +1122,7 @@ function logistics.admitPatients(mashName, count)
 end
 
 function logistics.mashFull(mashName)
-  local m = RH.state.mashes[mashName]
+  local m = CTD.state.mashes[mashName]
   if not m then return false end
   return m.patients >= mcfg().capacity
 end
@@ -1130,7 +1130,7 @@ end
 function logistics.mashStatus(from)
   local rows = {}
   local cap = mcfg().capacity
-  for _, m in pairs(RH.state.mashes or {}) do
+  for _, m in pairs(CTD.state.mashes or {}) do
     table.insert(rows, { mash = m, distance = from and util.distance(from, m) or nil })
   end
   table.sort(rows, function(a, b)
@@ -1155,7 +1155,7 @@ end
 logistics.transports = {}
 
 function logistics.startTransport(unitName, mashName, capacity)
-  local m = RH.state.mashes[mashName]
+  local m = CTD.state.mashes[mashName]
   if not m or m.patients == 0 then return 0 end
   local onboard = logistics.transports[unitName] or 0
   local take = math.min(m.patients, capacity - onboard)
@@ -1184,7 +1184,7 @@ function logistics.start()
   logistics.trimHumvees()
   logistics.clearPads()
   logistics.syncPads()
-  if RH.after then
+  if CTD.after then
     local function catchLatePads()
       logistics.discoverEditorPads()
       logistics.equipEditorFarps()
@@ -1193,24 +1193,24 @@ function logistics.start()
       logistics.syncPads()
       logistics.refreshMapLabels()
       logistics.refreshMashLabels()
-      if RH.ctld and RH.ctld.refreshZones then RH.ctld.refreshZones() end
+      if CTD.ctld and CTD.ctld.refreshZones then CTD.ctld.refreshZones() end
     end
-    RH.after(2, catchLatePads)
-    RH.after(10, catchLatePads)
-    RH.after(20, function() RH.state.warehouseWipe = nil end)
+    CTD.after(2, catchLatePads)
+    CTD.after(10, catchLatePads)
+    CTD.after(20, function() CTD.state.warehouseWipe = nil end)
   end
   logistics.refreshMapLabels()
   logistics.refreshMashLabels()
-  RH.every(30, function()
+  CTD.every(30, function()
     logistics.refreshMapLabels()
     logistics.refreshMashLabels()
   end)
   -- Fuel and ammo change while people are flying. Write them down often, not only every five minutes.
-  RH.every(30, function()
-    if RH.persistence and RH.persistence.save then RH.persistence.save() end
+  CTD.every(30, function()
+    if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
   end)
-  for name, bo in pairs(RH.state.blueOutposts) do
-    RH.dcs.drawCircle("blueoutpost-" .. name, "blue", bo, bo.radius, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
+  for name, bo in pairs(CTD.state.blueOutposts) do
+    CTD.dcs.drawCircle("blueoutpost-" .. name, "blue", bo, bo.radius, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
   end
 end
 

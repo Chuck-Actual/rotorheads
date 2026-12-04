@@ -1,30 +1,30 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- Enemy factories feed reinforcement convoys to the areas of operation (AOs) they supply.
 -- Factory lifecycle: active -> destroyed (slower spawns, red smoke, Mi-26 repair flights) -> captured at the next restart
 -- if at least four blue ground units hold the ruins when the campaign is saved.
 local factories = { list = {}, byName = {}, areas = {}, staticOwner = {} }
-RH.factories = factories
+CTD.factories = factories
 
-local function cfg() return RH.config.factory end
+local function cfg() return CTD.config.factory end
 
 local function factoryState(name)
-  RH.state.factories[name] = RH.state.factories[name] or { status = "active" }
-  return RH.state.factories[name]
+  CTD.state.factories[name] = CTD.state.factories[name] or { status = "active" }
+  return CTD.state.factories[name]
 end
 
 function factories.discover()
-  local prefixes = RH.config.prefixes
+  local prefixes = CTD.config.prefixes
   factories.list, factories.byName, factories.staticOwner = {}, {}, {}
-  for _, zone in ipairs(RH.dcs.zonesWithPrefix(prefixes.factory)) do
+  for _, zone in ipairs(CTD.dcs.zonesWithPrefix(prefixes.factory)) do
     local f = {
       name = zone.name,
       label = zone.name:sub(#prefixes.factory + 1),
       point = zone.point,
       radius = zone.radius,
-      statics = RH.dcs.staticsInZone(zone, "red"),
+      statics = CTD.dcs.staticsInZone(zone, "red"),
       convoys = {},
       repairFlight = nil,
       revealed = false,
@@ -38,11 +38,11 @@ function factories.discover()
   end
 
   factories.areas = {}
-  for _, zone in ipairs(RH.dcs.zonesWithPrefix(prefixes.area)) do
+  for _, zone in ipairs(CTD.dcs.zonesWithPrefix(prefixes.area)) do
     table.insert(factories.areas, {
       name = zone.name,
       point = zone.point,
-      radius = zone.radius > 0 and zone.radius or RH.config.area.radius,
+      radius = zone.radius > 0 and zone.radius or CTD.config.area.radius,
       groups = {},
     })
   end
@@ -59,11 +59,11 @@ function factories.applySavedState()
     local st = factoryState(f.name)
     if st.captureHeld and st.status ~= "captured" then
       st.status = "captured"
-      RH.dcs.message("all", string.format("Factory %s has been captured by BLUFOR.", f.label), 20)
+      CTD.dcs.message("all", string.format("Factory %s has been captured by BLUFOR.", f.label), 20)
     end
     st.captureHeld = nil
     if st.status == "captured" then
-      for _, s in ipairs(f.statics) do RH.dcs.destroyStatic(s.name) end
+      for _, s in ipairs(f.statics) do CTD.dcs.destroyStatic(s.name) end
     elseif st.status == "destroyed" then
       st.status = "active"
     end
@@ -71,7 +71,7 @@ function factories.applySavedState()
 end
 
 function factories.areaHeld(area)
-  if RH.outposts and RH.outposts.areaCaptured and RH.outposts.areaCaptured(area) then return false end
+  if CTD.outposts and CTD.outposts.areaCaptured and CTD.outposts.areaCaptured(area) then return false end
   return true
 end
 
@@ -89,18 +89,18 @@ end
 local function pruneGroups(groups)
   local alive = {}
   for _, g in ipairs(groups) do
-    if RH.dcs.groupAliveCount(g) > 0 then table.insert(alive, g) end
+    if CTD.dcs.groupAliveCount(g) > 0 then table.insert(alive, g) end
   end
   return alive
 end
 
 function factories.spawnGarrisons()
-  local tpl = RH.config.templates.garrison
+  local tpl = CTD.config.templates.garrison
   for _, area in ipairs(factories.areas) do
     if factories.areaHeld(area) and factories.supplierFor(area) then
-      for i = 1, RH.config.area.garrisonGroups do
+      for i = 1, CTD.config.area.garrisonGroups do
         local p = util.randomPointInCircle(area.point, area.radius * 0.8)
-        local g = RH.dcs.spawnGroup(tpl[math.random(#tpl)], p, "Garrison " .. area.name)
+        local g = CTD.dcs.spawnGroup(tpl[math.random(#tpl)], p, "Garrison " .. area.name)
         if g then table.insert(area.groups, g) end
       end
     end
@@ -119,17 +119,17 @@ function factories.reinforce(f, now)
   local target
   for _, area in ipairs(factories.areas) do
     area.groups = pruneGroups(area.groups)
-    if factories.areaHeld(area) and factories.supplierFor(area) == f and #area.groups < RH.config.area.garrisonGroups then
+    if factories.areaHeld(area) and factories.supplierFor(area) == f and #area.groups < CTD.config.area.garrisonGroups then
       if not target or #area.groups < #target.groups then target = area end
     end
   end
   if not target then return end
 
-  local tpl = RH.config.templates.reinforcements
+  local tpl = CTD.config.templates.reinforcements
   local spawnPoint = util.randomPointInCircle(f.point, math.max(100, f.radius * 0.5))
-  local g = RH.dcs.spawnGroup(tpl[math.random(#tpl)], spawnPoint, "Convoy " .. f.label)
+  local g = CTD.dcs.spawnGroup(tpl[math.random(#tpl)], spawnPoint, "Convoy " .. f.label)
   if not g then return end
-  RH.dcs.routeGroup(g, util.randomPointInCircle(target.point, target.radius * 0.7), true)
+  CTD.dcs.routeGroup(g, util.randomPointInCircle(target.point, target.radius * 0.7), true)
   table.insert(f.convoys, g)
   table.insert(target.groups, g)
 end
@@ -137,7 +137,7 @@ end
 function factories.allStaticsDead(f)
   if #f.statics == 0 then return false end
   for _, s in ipairs(f.statics) do
-    if RH.dcs.isStaticAlive(s.name) then return false end
+    if CTD.dcs.isStaticAlive(s.name) then return false end
   end
   return true
 end
@@ -146,25 +146,25 @@ function factories.markDestroyed(f)
   local st = factoryState(f.name)
   if st.status ~= "active" then return end
   st.status = "destroyed"
-  f.nextRepairFlightAt = RH.dcs.now() + cfg().repairFlightInterval
+  f.nextRepairFlightAt = CTD.dcs.now() + cfg().repairFlightInterval
   f.nextSmokeAt = 0
-  RH.dcs.message("all", string.format("Factory %s destroyed! Capture it with %d ground units within %dm before it is repaired.",
+  CTD.dcs.message("all", string.format("Factory %s destroyed! Capture it with %d ground units within %dm before it is repaired.",
     f.label, cfg().captureUnitsRequired, cfg().captureRadius), 20)
-  RH.dcs.notify("factory_destroyed", { factory = f.label })
+  CTD.dcs.notify("factory_destroyed", { factory = f.label })
 end
 
 function factories.repair(f)
   local st = factoryState(f.name)
   if st.status ~= "destroyed" then return end
-  for _, s in ipairs(f.statics) do RH.dcs.respawnStatic(s) end
+  for _, s in ipairs(f.statics) do CTD.dcs.respawnStatic(s) end
   st.status = "active"
   st.captureHeld = nil
-  RH.dcs.spawnGroup(RH.config.templates.factoryTroops, util.randomPointInCircle(f.point, 150), "Factory troops " .. f.label)
-  RH.dcs.message("all", string.format("REDFOR Mi-26 reached factory %s. The factory has been repaired.", f.label), 15)
+  CTD.dcs.spawnGroup(CTD.config.templates.factoryTroops, util.randomPointInCircle(f.point, 150), "Factory troops " .. f.label)
+  CTD.dcs.message("all", string.format("REDFOR Mi-26 reached factory %s. The factory has been repaired.", f.label), 15)
 end
 
 function factories.blueUnitsAtRuins(f)
-  return #RH.dcs.groundUnitsInRadius("blue", f.point, cfg().captureRadius)
+  return #CTD.dcs.groundUnitsInRadius("blue", f.point, cfg().captureRadius)
 end
 
 function factories.updateDestroyed(f, now)
@@ -172,28 +172,28 @@ function factories.updateDestroyed(f, now)
   st.captureHeld = factories.blueUnitsAtRuins(f) >= cfg().captureUnitsRequired
 
   if now >= f.nextSmokeAt then
-    RH.dcs.smoke(f.point, RH.config.markers.smokeColors.red)
+    CTD.dcs.smoke(f.point, CTD.config.markers.smokeColors.red)
     f.nextSmokeAt = now + cfg().smokeInterval
   end
 
   if f.repairFlight then
     local g = f.repairFlight
-    if RH.dcs.groupAliveCount(g) == 0 then
+    if CTD.dcs.groupAliveCount(g) == 0 then
       f.repairFlight = nil
     else
-      local pos = RH.dcs.groupPosition(g)
-      if pos and util.distance(pos, f.point) <= cfg().repairLandingRadius and RH.dcs.groupLanded(g) then
+      local pos = CTD.dcs.groupPosition(g)
+      if pos and util.distance(pos, f.point) <= cfg().repairLandingRadius and CTD.dcs.groupLanded(g) then
         f.repairFlight = nil
         factories.repair(f)
-        RH.after(120, function() RH.dcs.destroyGroup(g) end)
+        CTD.after(120, function() CTD.dcs.destroyGroup(g) end)
       end
     end
   elseif now >= f.nextRepairFlightAt then
-    local base = RH.dcs.nearestZone(RH.config.prefixes.redHeliBase, f.point)
+    local base = CTD.dcs.nearestZone(CTD.config.prefixes.redHeliBase, f.point)
     if base then
-      f.repairFlight = RH.dcs.spawnHeloLanding(RH.config.templates.repairHelo, base.point, f.point, "Mi-26 " .. f.label)
+      f.repairFlight = CTD.dcs.spawnHeloLanding(CTD.config.templates.repairHelo, base.point, f.point, "Mi-26 " .. f.label)
       if f.repairFlight then
-        RH.dcs.message("blue", string.format("Intel: REDFOR Mi-26 inbound to repair factory %s.", f.label), 15)
+        CTD.dcs.message("blue", string.format("Intel: REDFOR Mi-26 inbound to repair factory %s.", f.label), 15)
       end
     end
     f.nextRepairFlightAt = now + cfg().repairFlightInterval
@@ -202,15 +202,15 @@ end
 
 function factories.updateVisibility(f)
   if f.revealed or factories.status(f) == "captured" then return end
-  if #RH.dcs.unitsInRadius("blue", f.point, cfg().visibilityRange) > 0 then
+  if #CTD.dcs.unitsInRadius("blue", f.point, cfg().visibilityRange) > 0 then
     f.revealed = true
-    RH.dcs.drawCircle("factory-" .. f.name, "blue", f.point, 600, { 1, 0, 0, 1 }, { 1, 0, 0, 0.15 }, "Factory " .. f.label)
-    RH.dcs.message("blue", string.format("Factory %s spotted.", f.label), 10)
+    CTD.dcs.drawCircle("factory-" .. f.name, "blue", f.point, 600, { 1, 0, 0, 1 }, { 1, 0, 0, 0.15 }, "Factory " .. f.label)
+    CTD.dcs.message("blue", string.format("Factory %s spotted.", f.label), 10)
   end
 end
 
 function factories.tick()
-  local now = RH.dcs.now()
+  local now = CTD.dcs.now()
   for _, f in ipairs(factories.list) do
     local status = factories.status(f)
     if status ~= "captured" then
@@ -235,8 +235,8 @@ function factories.start()
   factories.discover()
   factories.applySavedState()
   factories.spawnGarrisons()
-  RH.events.on("dead", factories.onDead)
-  RH.every(30, factories.tick, 10)
+  CTD.events.on("dead", factories.onDead)
+  CTD.every(30, factories.tick, 10)
 end
 
 return factories

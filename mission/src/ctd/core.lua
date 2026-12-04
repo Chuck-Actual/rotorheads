@@ -1,9 +1,9 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
--- Persistent campaign state. Everything under RH.state is written to the save file.
-RH.state = RH.state or {
+-- Persistent campaign state. Everything under CTD.state is written to the save file.
+CTD.state = CTD.state or {
   version = 1,
   factories = {},
   outposts = {},
@@ -18,7 +18,7 @@ RH.state = RH.state or {
 -- Event bus -----------------------------------------------------------------
 
 local events = { handlers = {} }
-RH.events = events
+CTD.events = events
 
 function events.on(id, fn)
   events.handlers[id] = events.handlers[id] or {}
@@ -36,22 +36,22 @@ end
 
 -- The adapter translates raw DCS events into plain tables with string ids ("dead", "birth", "shot", ...).
 function events.install()
-  RH.dcs.installEventHandler(events.dispatch)
+  CTD.dcs.installEventHandler(events.dispatch)
 end
 
 -- Repeating jobs --------------------------------------------------------------
 
-function RH.every(interval, fn, firstDelay)
+function CTD.every(interval, fn, firstDelay)
   local function tick()
     local ok, err = pcall(fn)
     if not ok then util.log("scheduled job error: %s", tostring(err)) end
-    return RH.dcs.now() + interval
+    return CTD.dcs.now() + interval
   end
-  RH.dcs.schedule(tick, firstDelay or interval)
+  CTD.dcs.schedule(tick, firstDelay or interval)
 end
 
-function RH.after(delay, fn)
-  RH.dcs.schedule(function()
+function CTD.after(delay, fn)
+  CTD.dcs.schedule(function()
     local ok, err = pcall(fn)
     if not ok then util.log("delayed job error: %s", tostring(err)) end
     return nil
@@ -61,14 +61,14 @@ end
 -- Persistence -----------------------------------------------------------------
 
 local persistence = {}
-RH.persistence = persistence
+CTD.persistence = persistence
 
 function persistence.path(file)
-  return RH.dcs.savePath(file)
+  return CTD.dcs.savePath(file)
 end
 
 function persistence.load()
-  local raw = RH.dcs.readFile(persistence.path("campaign.lua"))
+  local raw = CTD.dcs.readFile(persistence.path("campaign.lua"))
   if not raw then
     util.log("no campaign save found, starting a fresh campaign")
     return false
@@ -78,21 +78,21 @@ function persistence.load()
     util.log("campaign save unreadable (%s), starting fresh", tostring(err))
     return false
   end
-  for k, v in pairs(data) do RH.state[k] = v end
-  RH.state.stats = RH.state.stats or { restarts = 0 }
-  RH.state.stats.restarts = (RH.state.stats.restarts or 0) + 1
-  util.log("campaign save loaded (restart #%d)", RH.state.stats.restarts)
+  for k, v in pairs(data) do CTD.state[k] = v end
+  CTD.state.stats = CTD.state.stats or { restarts = 0 }
+  CTD.state.stats.restarts = (CTD.state.stats.restarts or 0) + 1
+  util.log("campaign save loaded (restart #%d)", CTD.state.stats.restarts)
   return true
 end
 
 function persistence.save()
   -- Pad fuel is read first so the world save, and the mission file built from it, carry the latest tank.
-  if RH.logistics and RH.logistics.captureStocks then RH.logistics.captureStocks() end
-  if RH.world and RH.world.capture then RH.world.capture() end
-  RH.state.savedAt = RH.dcs.wallclock()
-  local ok = RH.dcs.writeFile(persistence.path("campaign.lua"), util.serialize(RH.state))
-  if RH.ctld and RH.ctld.instance and RH.ctld.instance.__Save then
-    local inst = RH.ctld.instance
+  if CTD.logistics and CTD.logistics.captureStocks then CTD.logistics.captureStocks() end
+  if CTD.world and CTD.world.capture then CTD.world.capture() end
+  CTD.state.savedAt = CTD.dcs.wallclock()
+  local ok = CTD.dcs.writeFile(persistence.path("campaign.lua"), util.serialize(CTD.state))
+  if CTD.ctld and CTD.ctld.instance and CTD.ctld.instance.__Save then
+    local inst = CTD.ctld.instance
     inst:__Save(1, inst.filepath, inst.filename)
   end
   if ok then util.log("campaign saved") end
@@ -100,7 +100,7 @@ function persistence.save()
 end
 
 function persistence.start()
-  RH.every(RH.config.saveInterval, persistence.save)
+  CTD.every(CTD.config.saveInterval, persistence.save)
 end
 
-return RH
+return CTD

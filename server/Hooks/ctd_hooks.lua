@@ -1,7 +1,7 @@
 -- Chuck's Thunderdome server hook. Copy to Saved Games\DCS.dcs_serverrelease\Scripts\Hooks\ (or Saved Games\DCS\Scripts\Hooks\).
 -- Handles chat commands and the automatic restart cycle. Campaign logic lives in the mission (dist/thunderdome.lua).
 
-local RHHook = {
+local CTDHook = {
   restartHours = 5,
   warnings = { 1800, 900, 300, 60 },
   restartWhenEmptyAfter = 600,
@@ -22,7 +22,7 @@ local function toMission(code)
 end
 
 local function secondsLeft()
-  return RHHook.restartHours * 3600 - DCS.getModelTime()
+  return CTDHook.restartHours * 3600 - DCS.getModelTime()
 end
 
 local function fmt(seconds)
@@ -85,7 +85,7 @@ end
 
 -- The save is written into one of two mission files. The one being hosted is locked, so each
 -- launch writes the other one, and the next launch hosts that.
-RHHook.slots = { "CTD Syria A.miz", "CTD Syria B.miz" }
+CTDHook.slots = { "CTD Syria A.miz", "CTD Syria B.miz" }
 
 local function splitPath(path)
   local dir, file = tostring(path or ""):match("^(.*)[/\\]([^/\\]+)$")
@@ -95,7 +95,7 @@ end
 local function slotIndex(path)
   local _, file = splitPath(path)
   if not file then return nil end
-  for i, name in ipairs(RHHook.slots) do
+  for i, name in ipairs(CTDHook.slots) do
     if file:lower() == name:lower() then return i end
   end
   return nil
@@ -107,19 +107,19 @@ local function modified(path)
 end
 
 -- Campaign files always go to Saved Games\Missions, where the host looks for them, even when DCS runs the mission from a temp copy.
-function RHHook.campaignDir(source)
+function CTDHook.campaignDir(source)
   local root = lfs.writedir and withSlash(lfs.writedir())
   if root then return root .. "Missions" end
   return (splitPath(source))
 end
 
-function RHHook.slotTarget(source, dir)
+function CTDHook.slotTarget(source, dir)
   dir = dir or splitPath(source)
   if not dir then return nil end
   local running = slotIndex(source)
-  if running then return dir .. "\\" .. RHHook.slots[3 - running] end
+  if running then return dir .. "\\" .. CTDHook.slots[3 - running] end
   -- Hosting CTD Syria Start.miz or another file: overwrite the older slot, so the newer one stays as a backup.
-  local a, b = dir .. "\\" .. RHHook.slots[1], dir .. "\\" .. RHHook.slots[2]
+  local a, b = dir .. "\\" .. CTDHook.slots[1], dir .. "\\" .. CTDHook.slots[2]
   local ma, mb = modified(a), modified(b)
   if ma and mb and mb < ma then return b end
   if ma and not mb then return b end
@@ -127,12 +127,12 @@ function RHHook.slotTarget(source, dir)
 end
 
 -- Hosting the older slot by mistake would roll the war back. The newer slot wins.
-function RHHook.newerSlot(source, dir)
+function CTDHook.newerSlot(source, dir)
   local running = slotIndex(source)
   if not running then return nil end
   dir = dir or splitPath(source)
-  local mine = dir .. "\\" .. RHHook.slots[running]
-  local other = dir .. "\\" .. RHHook.slots[3 - running]
+  local mine = dir .. "\\" .. CTDHook.slots[running]
+  local other = dir .. "\\" .. CTDHook.slots[3 - running]
   local mineTime, theirs = modified(mine) or modified(source), modified(other)
   if mineTime and theirs and theirs > mineTime then return other end
   return nil
@@ -144,9 +144,9 @@ local function loadPacker()
   if home ~= "" then bases[#bases + 1] = home .. "\\Saved Games\\DCS\\Scripts\\Hooks\\" end
   -- The installer can replace ctd_miz.lua and inflate.lua while DCS runs. A changed file is loaded again.
   local stamp = tostring(modified(bases[1] .. "inflate.lua")) .. ":" .. tostring(modified(bases[1] .. "ctd_miz.lua"))
-  if RHHook.packer and RHHook.packerStamp == stamp then return RHHook.packer end
-  RHHook.packer = nil
-  RHHook.packerStamp = stamp
+  if CTDHook.packer and CTDHook.packerStamp == stamp then return CTDHook.packer end
+  CTDHook.packer = nil
+  CTDHook.packerStamp = stamp
   local errors = {}
   for _, base in ipairs(bases) do
     local inflatePath = base .. "inflate.lua"
@@ -161,7 +161,7 @@ local function loadPacker()
           errors[#errors + 1] = tostring(mizOrErr)
         elseif type(mizOrErr) == "table" and type(mizOrErr.exportText) == "function" then
           if mizOrErr.use then mizOrErr.use(inflateOrErr) end
-          RHHook.packer = mizOrErr
+          CTDHook.packer = mizOrErr
           return mizOrErr
         else
           errors[#errors + 1] = "ctd_miz.lua did not return the packer"
@@ -279,17 +279,17 @@ end
 
 -- Builds the next campaign file beside the running mission. The mission sandbox often cannot write files.
 local function exportEditor()
-  if RHHook.switching then return end
+  if CTDHook.switching then return end
   local source, tried = findSource()
-  -- a_do_script runs in the mission environment, which is where RH exists. A bare return from the hook does not.
-  toMission("if RH and RH.persistence and RH.persistence.save then RH.persistence.save() end")
+  -- a_do_script runs in the mission environment, which is where CTD exists. A bare return from the hook does not.
+  toMission("if CTD and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end")
   local worldText, worldPath = readWorldFile()
   if not worldText then
     local looked = table.concat(worldFilePaths(), "\r\n")
     local access = allowMissionFiles()
     writeNote(source, "Editor mission was not built.\r\nThe 4444-line mission script is loaded. The yellow line in chat is the block: DCS is not letting the mission write files, so there is no unit save to put into a mission.\r\n" .. access .. "\r\nLooked for the unit save at:\r\n" .. looked)
-    if not RHHook.toldFail then
-      RHHook.toldFail = true
+    if not CTDHook.toldFail then
+      CTDHook.toldFail = true
       net.send_chat("Thunderdome cannot save yet. DCS is blocking mission files. Quit DCS after this flight and see last_export.txt.", true)
     end
     return
@@ -307,22 +307,22 @@ local function exportEditor()
     writeNote(source, "Campaign mission was not built.\r\n" .. tostring(packerErr))
     return
   end
-  local dest = RHHook.slotTarget(source, RHHook.campaignDir(source))
+  local dest = CTDHook.slotTarget(source, CTDHook.campaignDir(source))
   local _, destName = splitPath(dest)
   local ok, err = packer.exportText(source, worldText, dest)
   if ok then
-    RHHook.lastExport = dest
+    CTDHook.lastExport = dest
     writeNote(source, "Wrote " .. dest .. "\r\nFrom " .. source .. "\r\nUnits from " .. tostring(worldPath)
       .. "\r\nHost " .. destName .. " next. It holds every unit and every FARP as a real pad with its warehouse."
       .. "\r\nTo change the war, stop the server, open " .. destName .. " in the Mission Editor, save it under the same name, and host it.")
-    if not RHHook.told then
-      RHHook.told = true
+    if not CTDHook.told then
+      CTDHook.told = true
       net.send_chat("Thunderdome saved " .. destName .. ". The next restart hosts it. Stop the server before opening it in the Mission Editor.", true)
     end
   else
     writeNote(source, "Editor mission failed.\r\n" .. tostring(err) .. "\r\nSource " .. source .. "\r\nDestination " .. dest)
-    if not RHHook.toldFail then
-      RHHook.toldFail = true
+    if not CTDHook.toldFail then
+      CTDHook.toldFail = true
       net.send_chat("Thunderdome could not write the editor mission. See Missions\\Thunderdome\\last_export.txt.", true)
     end
   end
@@ -333,49 +333,49 @@ local function runExport()
   local ok, err = pcall(exportEditor)
   if ok then return end
   log("editor export error: " .. tostring(err))
-  pcall(writeNote, nil, "Campaign mission was not built. The hook " .. RHHook.version .. " hit an error:\r\n" .. tostring(err))
+  pcall(writeNote, nil, "Campaign mission was not built. The hook " .. CTDHook.version .. " hit an error:\r\n" .. tostring(err))
 end
 
-local SHUTDOWN = "if RH and RH.shutdown then RH.shutdown() end"
+local SHUTDOWN = "if CTD and CTD.shutdown then CTD.shutdown() end"
 
 -- The restart hosts the campaign file that was just written, so built FARPs load as real pads.
 local function restart(reason)
   log("restarting mission: " .. reason)
   toMission(SHUTDOWN)
-  RHHook.lastExport = nil
+  CTDHook.lastExport = nil
   runExport()
-  local target = RHHook.lastExport or DCS.getMissionFilename()
+  local target = CTDHook.lastExport or DCS.getMissionFilename()
   log("loading " .. tostring(target))
   net.load_mission(target)
 end
 
-function RHHook.onSimulationStop()
+function CTDHook.onSimulationStop()
   if DCS.getModelTime and DCS.getModelTime() > 1 then
     runExport()
   end
-  if not RHHook.shutdownSent then
-    RHHook.shutdownSent = true
+  if not CTDHook.shutdownSent then
+    CTDHook.shutdownSent = true
     toMission(SHUTDOWN)
   end
 end
 
-function RHHook.onSimulationStart()
+function CTDHook.onSimulationStart()
   local ok, name = pcall(DCS.getMissionFilename)
-  RHHook.writeStatus("Mission started. DCS reports the mission file as " .. tostring(ok and name or "unknown") .. ".")
-  RHHook.warned = {}
-  RHHook.shutdownSent = false
-  RHHook.emptySince = nil
-  RHHook.switching = false
-  RHHook.slotChecked = false
+  CTDHook.writeStatus("Mission started. DCS reports the mission file as " .. tostring(ok and name or "unknown") .. ".")
+  CTDHook.warned = {}
+  CTDHook.shutdownSent = false
+  CTDHook.emptySince = nil
+  CTDHook.switching = false
+  CTDHook.slotChecked = false
 end
 
 -- Runs on the first frame, before the campaign script loads two seconds in.
 local function checkSlot()
-  RHHook.slotChecked = true
+  CTDHook.slotChecked = true
   local source = findSource()
-  local newer = source and RHHook.newerSlot(source, RHHook.campaignDir(source))
+  local newer = source and CTDHook.newerSlot(source, CTDHook.campaignDir(source))
   if newer then
-    RHHook.switching = true
+    CTDHook.switching = true
     log("hosting " .. source .. " but " .. newer .. " is newer, loading that instead")
     net.load_mission(newer)
     return true
@@ -383,31 +383,31 @@ local function checkSlot()
   return false
 end
 
-function RHHook.onSimulationFrame()
-  if not RHHook.slotChecked then
+function CTDHook.onSimulationFrame()
+  if not CTDHook.slotChecked then
     local ok, switched = pcall(checkSlot)
     if not ok then log("slot check error: " .. tostring(switched)) end
     if ok and switched then return end
   end
-  if RHHook.switching then return end
+  if CTDHook.switching then return end
   local now = DCS.getRealTime()
-  if now - RHHook.lastCheck < 5 then return end
-  RHHook.lastCheck = now
-  if DCS.getModelTime() > 1 and now - (RHHook.lastEditorExport or 0) >= 30 then
-    RHHook.lastEditorExport = now
+  if now - CTDHook.lastCheck < 5 then return end
+  CTDHook.lastCheck = now
+  if DCS.getModelTime() > 1 and now - (CTDHook.lastEditorExport or 0) >= 30 then
+    CTDHook.lastEditorExport = now
     runExport()
   end
   if not DCS.isServer() or not DCS.isMultiplayer() then return end
 
   local left = secondsLeft()
-  for _, w in ipairs(RHHook.warnings) do
-    if left <= w and not RHHook.warned[w] then
-      RHHook.warned[w] = true
+  for _, w in ipairs(CTDHook.warnings) do
+    if left <= w and not CTDHook.warned[w] then
+      CTDHook.warned[w] = true
       net.send_chat(string.format("Server restart in %d minutes. Return to a FARP, airfield or ship before then.", math.floor(w / 60)), true)
     end
   end
-  if left <= 30 and not RHHook.shutdownSent then
-    RHHook.shutdownSent = true
+  if left <= 30 and not CTDHook.shutdownSent then
+    CTDHook.shutdownSent = true
     toMission(SHUTDOWN)
   end
   if left <= 0 then
@@ -423,16 +423,16 @@ function RHHook.onSimulationFrame()
     if side and side ~= 0 then flying = flying + 1 end
   end
   if flying == 0 then
-    RHHook.emptySince = RHHook.emptySince or now
-    if DCS.getModelTime() > 3600 and now - RHHook.emptySince > RHHook.restartWhenEmptyAfter then
+    CTDHook.emptySince = CTDHook.emptySince or now
+    if DCS.getModelTime() > 3600 and now - CTDHook.emptySince > CTDHook.restartWhenEmptyAfter then
       restart("server empty")
     end
   else
-    RHHook.emptySince = nil
+    CTDHook.emptySince = nil
   end
 end
 
-function RHHook.onPlayerTrySendChat(playerID, msg, all)
+function CTDHook.onPlayerTrySendChat(playerID, msg, all)
   if type(msg) ~= "string" then return msg end
   local cmd = msg:gsub("^%s+", ""):gsub("%s+$", ""):lower()
   if cmd:sub(1, 1) ~= "-" then return msg end
@@ -443,11 +443,11 @@ function RHHook.onPlayerTrySendChat(playerID, msg, all)
   elseif cmd == "-help" then
     net.send_chat_to("Chat: -time -lives -farps -mash | F10 markers: -smoke,<color> -illumination -wpzone -farp? -extract", playerID)
   elseif cmd == "-lives" or cmd == "-farps" or cmd == "-mash" then
-    toMission(string.format("RH.chat.handle(%q, %q)", name, cmd))
+    toMission(string.format("CTD.chat.handle(%q, %q)", name, cmd))
   elseif cmd == "-save" then
     local ucid = net.get_player_info(playerID, "ucid")
-    if playerID == net.get_server_id() or (ucid and RHHook.admins[ucid]) then
-      toMission(string.format("RH.chat.handle(%q, %q)", name, cmd))
+    if playerID == net.get_server_id() or (ucid and CTDHook.admins[ucid]) then
+      toMission(string.format("CTD.chat.handle(%q, %q)", name, cmd))
     else
       net.send_chat_to("Only server admins can force a save.", playerID)
     end
@@ -456,18 +456,18 @@ function RHHook.onPlayerTrySendChat(playerID, msg, all)
 end
 
 -- Proof the hook is running. If this file's time is older than the last DCS start, DCS did not load the hook.
-function RHHook.writeStatus(line)
+function CTDHook.writeStatus(line)
   if not lfs.writedir then return end
   local path = withSlash(lfs.writedir()) .. "Missions\\Thunderdome\\hook_status.txt"
-  local text = "Thunderdome hook " .. RHHook.version .. " loaded " .. RHHook.loadedAt
+  local text = "Thunderdome hook " .. CTDHook.version .. " loaded " .. CTDHook.loadedAt
     .. "\r\nSaved Games folder: " .. tostring(lfs.writedir())
     .. "\r\nGame folder: " .. tostring(lfs.currentdir and lfs.currentdir())
   if line then text = text .. "\r\n" .. os.date("%Y-%m-%d %H:%M:%S") .. " " .. line end
   pcall(writeText, path, text .. "\r\n")
 end
 
-RHHook.version = "2026-11-18d"
-RHHook.loadedAt = os.date("%Y-%m-%d %H:%M:%S")
-DCS.setUserCallbacks(RHHook)
-RHHook.writeStatus()
-log("loaded " .. RHHook.version)
+CTDHook.version = "2026-11-18d"
+CTDHook.loadedAt = os.date("%Y-%m-%d %H:%M:%S")
+DCS.setUserCallbacks(CTDHook)
+CTDHook.writeStatus()
+log("loaded " .. CTDHook.version)

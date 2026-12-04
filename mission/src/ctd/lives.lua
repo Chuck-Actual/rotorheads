@@ -1,18 +1,18 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- Pilot lives. Utility helicopters are unlimited, everything else gets three.
 -- A life is lost when the pilot dies, ejects, crashes, or leaves the aircraft anywhere other than a base.
 -- Lives come back after 24 hours or when the pilot's CSAR is delivered to a MASH / base.
 local lives = { sorties = {}, weaponsLocked = {} }
-RH.lives = lives
+CTD.lives = lives
 
-local function cfg() return RH.config.lives end
+local function cfg() return CTD.config.lives end
 
 local function record(player)
-  RH.state.lives[player] = RH.state.lives[player] or { lost = {} }
-  return RH.state.lives[player]
+  CTD.state.lives[player] = CTD.state.lives[player] or { lost = {} }
+  return CTD.state.lives[player]
 end
 
 function lives.isUnlimited(typeName)
@@ -21,7 +21,7 @@ end
 
 function lives.prune(player)
   local rec = record(player)
-  local now = RH.dcs.wallclock()
+  local now = CTD.dcs.wallclock()
   local kept = {}
   for _, t in ipairs(rec.lost) do
     if now - t < cfg().restoreAfter then table.insert(kept, t) end
@@ -39,15 +39,15 @@ function lives.nextRestoreIn(player)
   if #rec.lost == 0 then return 0 end
   local oldest = rec.lost[1]
   for _, t in ipairs(rec.lost) do if t < oldest then oldest = t end end
-  return math.max(0, oldest + cfg().restoreAfter - RH.dcs.wallclock())
+  return math.max(0, oldest + cfg().restoreAfter - CTD.dcs.wallclock())
 end
 
 function lives.lose(player, reason)
   local rec = lives.prune(player)
   if #rec.lost >= cfg().max then return 0 end
-  table.insert(rec.lost, RH.dcs.wallclock())
+  table.insert(rec.lost, CTD.dcs.wallclock())
   local left = lives.remaining(player)
-  RH.dcs.message("blue", string.format("%s lost a life (%s). Lives remaining: %d.", player, reason, left), 15)
+  CTD.dcs.message("blue", string.format("%s lost a life (%s). Lives remaining: %d.", player, reason, left), 15)
   return left
 end
 
@@ -64,7 +64,7 @@ function lives.restore(player, count)
     restored = restored + 1
   end
   if restored > 0 then
-    RH.dcs.message("blue", string.format("%s's pilot was rescued. Lives remaining: %d.", player, lives.remaining(player)), 15)
+    CTD.dcs.message("blue", string.format("%s's pilot was rescued. Lives remaining: %d.", player, lives.remaining(player)), 15)
   end
   return restored
 end
@@ -87,13 +87,13 @@ function lives.onBirth(e)
 
   local left = lives.remaining(e.playerName)
   if left <= 0 then
-    RH.dcs.messageToUnit(e.initiatorName, string.format(
+    CTD.dcs.messageToUnit(e.initiatorName, string.format(
       "You have no lives left for this airframe. Next life returns in %s, or when your pilot is rescued. Utility helicopters have unlimited lives.",
       util.formatDuration(lives.nextRestoreIn(e.playerName))), 20)
     lives.sorties[e.initiatorName].ended = true
-    RH.after(10, function() RH.dcs.destroyUnit(e.initiatorName) end)
+    CTD.after(10, function() CTD.dcs.destroyUnit(e.initiatorName) end)
   else
-    RH.dcs.messageToUnit(e.initiatorName, string.format("Lives remaining: %d of %d.", left, cfg().max), 10)
+    CTD.dcs.messageToUnit(e.initiatorName, string.format("Lives remaining: %d of %d.", left, cfg().max), 10)
   end
 end
 
@@ -107,14 +107,14 @@ end
 function lives.onPlayerLeave(e)
   local s = lives.sorties[e.initiatorName]
   if not s or s.ended then return end
-  local atBase = e.pos and e.onGround and RH.dcs.nearBase(e.pos, cfg().baseRadius)
+  local atBase = e.pos and e.onGround and CTD.dcs.nearBase(e.pos, cfg().baseRadius)
   if atBase then
     s.ended = true
     return
   end
   lives.endSortie(e.initiatorName, "left the aircraft away from a base")
-  if e.pos and RH.csar and RH.csar.spawnStranded then
-    RH.csar.spawnStranded(e.pos, s.player, s.typeName)
+  if e.pos and CTD.csar and CTD.csar.spawnStranded then
+    CTD.csar.spawnStranded(e.pos, s.player, s.typeName)
   end
 end
 
@@ -126,32 +126,32 @@ function lives.onKill(e)
   if e.targetIsCsarPilot then return end
   lives.weaponsLocked[e.playerName] = true
   lives.lose(e.playerName, "friendly fire")
-  RH.dcs.messageToUnit(e.initiatorName, "FRIENDLY FIRE. Your weapons will fail until you land at a FARP.", 20)
-  RH.dcs.notify("teamkill", { player = e.playerName, target = e.targetType })
+  CTD.dcs.messageToUnit(e.initiatorName, "FRIENDLY FIRE. Your weapons will fail until you land at a FARP.", 20)
+  CTD.dcs.notify("teamkill", { player = e.playerName, target = e.targetType })
 end
 
 function lives.onShot(e)
   if e.playerName and lives.weaponsLocked[e.playerName] and e.weapon then
-    RH.after(cfg().teamkillWeaponDelay, function() RH.dcs.destroyWeapon(e.weapon) end)
+    CTD.after(cfg().teamkillWeaponDelay, function() CTD.dcs.destroyWeapon(e.weapon) end)
   end
 end
 
 function lives.onLand(e)
   if e.playerName and lives.weaponsLocked[e.playerName] and e.place then
     lives.weaponsLocked[e.playerName] = nil
-    RH.dcs.messageToUnit(e.initiatorName, "Weapons released. Fly safe.", 10)
+    CTD.dcs.messageToUnit(e.initiatorName, "Weapons released. Fly safe.", 10)
   end
 end
 
 function lives.start()
-  RH.events.on("birth", lives.onBirth)
-  RH.events.on("pilotDead", lives.onLost)
-  RH.events.on("ejection", lives.onLost)
-  RH.events.on("crash", lives.onLost)
-  RH.events.on("playerLeave", lives.onPlayerLeave)
-  RH.events.on("kill", lives.onKill)
-  RH.events.on("shot", lives.onShot)
-  RH.events.on("land", lives.onLand)
+  CTD.events.on("birth", lives.onBirth)
+  CTD.events.on("pilotDead", lives.onLost)
+  CTD.events.on("ejection", lives.onLost)
+  CTD.events.on("crash", lives.onLost)
+  CTD.events.on("playerLeave", lives.onPlayerLeave)
+  CTD.events.on("kill", lives.onKill)
+  CTD.events.on("shot", lives.onShot)
+  CTD.events.on("land", lives.onLand)
 end
 
 return lives

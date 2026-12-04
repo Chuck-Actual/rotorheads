@@ -1,20 +1,20 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- MOOSE CTLD setup: troop transport, crates, sling loading, CH-47 dynamic cargo, repacking, persistence.
 -- Campaign-specific rules (per-FARP crate stock, FARP/MASH/outpost construction, -wpzone) hook in here.
 local ctld = { instance = nil, fatCows = {} }
-RH.ctld = ctld
+CTD.ctld = ctld
 
 local function kitName(cargoName)
-  for key, kit in pairs(RH.config.kits) do
+  for key, kit in pairs(CTD.config.kits) do
     if kit.name == cargoName then return key end
   end
 end
 
 local function templateKit(groupName)
-  for key, kit in pairs(RH.config.kits) do
+  for key, kit in pairs(CTD.config.kits) do
     if util.startsWith(groupName, kit.template) then return key end
   end
 end
@@ -40,18 +40,18 @@ function ctld.ensureKitTemplate(name)
     return false
   end
   if groups[name] then return true end
-  local donorName, donor = "RH_TPL_BLUE_HMMWV_TOW", nil
+  local donorName, donor = "CTD_TPL_BLUE_HMMWV_TOW", nil
   donor = groups[donorName]
   if not donor then
     for existing, entry in pairs(groups) do
-      if type(existing) == "string" and util.startsWith(existing, "RH_TPL_BLUE_") and entry.Template then
+      if type(existing) == "string" and util.startsWith(existing, "CTD_TPL_BLUE_") and entry.Template then
         donorName, donor = existing, entry
         break
       end
     end
   end
   if not donor or not donor.Template then
-    util.log("crate template %s skipped: no RH_TPL_BLUE_ vehicle template is in the mission", name)
+    util.log("crate template %s skipped: no CTD_TPL_BLUE_ vehicle template is in the mission", name)
     return false
   end
   local copy = deepCopy(donor)
@@ -69,7 +69,7 @@ end
 function ctld.buildPoint(unit)
   if not unit or not unit.IsAlive or not unit:IsAlive() then return nil end
   local heading = unit:GetHeading() or 0
-  local airframe = RH.config.airframes[unit:GetTypeName()]
+  local airframe = CTD.config.airframes[unit:GetTypeName()]
   local length = airframe and airframe.length or 15
   return unit:GetCoordinate():Translate(length / 2 + 10, (heading + 180) % 360):GetVec2()
 end
@@ -87,10 +87,10 @@ end
 
 -- The 150 m load circle sits on the logistics tent, not on the middle of a large trigger zone.
 function ctld.tentPoints(farp)
-  local search = math.max(farp.zoneRadius or 0, RH.config.farp.loadRadius or 150)
+  local search = math.max(farp.zoneRadius or 0, CTD.config.farp.loadRadius or 150)
   if search > 600 then search = 600 end
   local tents = {}
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     if isLogisticsTent(static) and util.distance(static, farp) <= search then
       table.insert(tents, static)
     end
@@ -100,18 +100,18 @@ function ctld.tentPoints(farp)
 end
 
 function ctld.zoneRadius(farp)
-  if farp and (farp.lc or (RH.logistics and RH.logistics.hasUnlimitedCrates(farp))) then
-    return RH.config.farp.lcLoadRadius or 500
+  if farp and (farp.lc or (CTD.logistics and CTD.logistics.hasUnlimitedCrates(farp))) then
+    return CTD.config.farp.lcLoadRadius or 500
   end
-  return RH.config.farp.loadRadius or 150
+  return CTD.config.farp.loadRadius or 150
 end
 
 function ctld.refreshZones()
-  if not ctld.instance or not RH.logistics then return end
-  for _, farp in ipairs(RH.logistics.farps()) do
+  if not ctld.instance or not CTD.logistics then return end
+  for _, farp in ipairs(CTD.logistics.farps()) do
     ctld.ensureFarpZone(farp)
   end
-  if RH.logistics.refreshMapLabels then RH.logistics.refreshMapLabels() end
+  if CTD.logistics.refreshMapLabels then CTD.logistics.refreshMapLabels() end
 end
 
 -- The saved flag loadZoneReady is ignored. Every FARP already in the campaign gets a zone
@@ -125,7 +125,7 @@ function ctld.ensureFarpZone(farp)
   farp.loadPoints = points
   local radius = ctld.zoneRadius(farp)
   for i, point in ipairs(points) do
-    local zoneName = "RH_LOAD_" .. farp.name .. "_" .. i
+    local zoneName = "CTD_LOAD_" .. farp.name .. "_" .. i
     if ZONE and ZONE_RADIUS then
       local zone = ZONE.FindByName and ZONE:FindByName(zoneName)
       if zone and zone.UpdateFromVec2 then
@@ -147,15 +147,15 @@ function ctld.drawLoadZones(farp)
   if not farp or not farp.name then return 0 end
   local points = (farp.loadPoints and #farp.loadPoints > 0) and farp.loadPoints or { { x = farp.x, y = farp.y } }
   local radius = ctld.zoneRadius(farp)
-  local seconds = RH.config.farp.displayCirclesFor or 60
+  local seconds = CTD.config.farp.displayCirclesFor or 60
   local drawn = 0
   for i, point in ipairs(points) do
     local id = "rh-load-" .. farp.name .. "-" .. i
-    RH.dcs.drawCircle(id, "blue", point, radius, { 0, 0.55, 1, 1 }, { 0, 0.55, 1, 0.18 }, "Load")
+    CTD.dcs.drawCircle(id, "blue", point, radius, { 0, 0.55, 1, 1 }, { 0, 0.55, 1, 0.18 }, "Load")
     drawn = drawn + 1
-    RH.after(seconds, function()
-      RH.dcs.removeDrawing(id)
-      if RH.logistics.refreshMapLabels then RH.logistics.refreshMapLabels() end
+    CTD.after(seconds, function()
+      CTD.dcs.removeDrawing(id)
+      if CTD.logistics.refreshMapLabels then CTD.logistics.refreshMapLabels() end
     end)
   end
   return drawn
@@ -174,8 +174,8 @@ function ctld.reply(Group, text)
 end
 
 function ctld.create()
-  local c = RH.config
-  local inst = CTLD:New(coalition.side.BLUE, { "" }, "RH Logistics")
+  local c = CTD.config
+  local inst = CTLD:New(coalition.side.BLUE, { "" }, "CTD Logistics")
   inst:SetOwnSetPilotGroups(SET_GROUP:New():FilterCoalitions("blue"):FilterCategories({ "helicopter", "plane" }):FilterStart())
 
   inst.enableslingload = true
@@ -203,9 +203,9 @@ function ctld.create()
   inst.basetype = c.crateModel or "cds_crate"
   inst.C130basetype = inst.basetype
 
-  inst.enableLoadSave = RH.dcs.filesEnabled()
+  inst.enableLoadSave = CTD.dcs.filesEnabled()
   inst.saveinterval = 30
-  inst.filepath = RH.dcs.saveDir()
+  inst.filepath = CTD.dcs.saveDir()
   inst.filename = "ctld.csv"
 
   for typeName, a in pairs(c.airframes) do
@@ -243,21 +243,21 @@ function ctld.create()
   end
 
   ctld.instance = inst
-  if RH.logistics.discoverEditorPads then RH.logistics.discoverEditorPads() end
-  if RH.logistics.assignFarpNames then RH.logistics.assignFarpNames() end
-  if RH.logistics.equipEditorFarps then RH.logistics.equipEditorFarps() end
-  if RH.logistics.refreshMapLabels then RH.logistics.refreshMapLabels() end
+  if CTD.logistics.discoverEditorPads then CTD.logistics.discoverEditorPads() end
+  if CTD.logistics.assignFarpNames then CTD.logistics.assignFarpNames() end
+  if CTD.logistics.equipEditorFarps then CTD.logistics.equipEditorFarps() end
+  if CTD.logistics.refreshMapLabels then CTD.logistics.refreshMapLabels() end
   local notes = {}
-  for _, farp in ipairs(RH.logistics.farps()) do
+  for _, farp in ipairs(CTD.logistics.farps()) do
     local atTent = ctld.addFarpZone(farp)
     table.insert(notes, (farp.label or farp.name) .. (atTent and " (tent)" or " (zone center, no tent found)"))
   end
   if #notes > 0 then
-    RH.dcs.message("blue", "Logistics load zones shown in blue for 60 seconds: " .. table.concat(notes, ", ")
+    CTD.dcs.message("blue", "Logistics load zones shown in blue for 60 seconds: " .. table.concat(notes, ", ")
       .. ". A logistics center covers 500 m. A FARP tent covers 150 m. Crate counts stay on the map.", 25)
   end
-  if RH.logistics.refreshPlacedCenters then RH.logistics.refreshPlacedCenters() end
-  if RH.logistics.refreshMapLabels then RH.logistics.refreshMapLabels() end
+  if CTD.logistics.refreshPlacedCenters then CTD.logistics.refreshPlacedCenters() end
+  if CTD.logistics.refreshMapLabels then CTD.logistics.refreshMapLabels() end
   ctld.installHooks(inst)
   ctld.guardChinook(inst)
   ctld.installMenus(inst)
@@ -265,7 +265,7 @@ function ctld.create()
   -- Once the world snapshot exists it restores vehicles and crates itself. Loading CTLD's
   -- csv as well would build a second copy. The first run still reads the csv, so a Humvee
   -- saved only there can come back once and then join the snapshot.
-  if inst.enableLoadSave and not (RH.state.world and RH.state.world.baselineReady) then
+  if inst.enableLoadSave and not (CTD.state.world and CTD.state.world.baselineReady) then
     inst:__Load(10)
   end
   return inst
@@ -275,7 +275,7 @@ end
 function ctld.placeBehind(group, pilot)
   if not group or not pilot or not group:IsAlive() or not pilot:IsAlive() then return end
   local heading = pilot:GetHeading() or 0
-  local airframe = RH.config.airframes[pilot:GetTypeName()]
+  local airframe = CTD.config.airframes[pilot:GetTypeName()]
   local length = airframe and airframe.length or 15
   local dest = pilot:GetCoordinate():Translate(length / 2 + 10, (heading + 180) % 360)
   group:InitZone(dest)
@@ -372,25 +372,25 @@ function ctld.guardChinook(inst)
 end
 
 function ctld.showLoadZones(group)
-  local seconds = RH.config.farp.displayCirclesFor or 60
+  local seconds = CTD.config.farp.displayCirclesFor or 60
   local drawn = 0
-  for _, farp in ipairs(RH.logistics.farps()) do
+  for _, farp in ipairs(CTD.logistics.farps()) do
     ctld.ensureFarpZone(farp)
     drawn = drawn + ctld.drawLoadZones(farp)
   end
-  if RH.logistics.refreshMapLabels then RH.logistics.refreshMapLabels() end
+  if CTD.logistics.refreshMapLabels then CTD.logistics.refreshMapLabels() end
   ctld.reply(group, string.format("Logistics zones shown for %d seconds. Crate counts stay on the map.", seconds))
   return drawn
 end
 
 function ctld.attachReturnCommand(inst, group, unit)
   if not group or not MENU_GROUP_COMMAND then return end
-  group.RHReturnParents = group.RHReturnParents or {}
+  group.CTDReturnParents = group.CTDReturnParents or {}
   local parents = {}
   if group.CTLDTopmenu then table.insert(parents, group.CTLDTopmenu) end
   if group.MyTopCratesMenu then table.insert(parents, group.MyTopCratesMenu) end
   for _, parent in ipairs(parents) do
-    if not group.RHReturnParents[parent] then
+    if not group.CTDReturnParents[parent] then
       local commands = {
         { "Show logistics zones", function() ctld.showLoadZones(group) end },
         { "Return crates to tent", function() ctld.returnCratesToTent(inst, group, unit) end },
@@ -399,7 +399,7 @@ function ctld.attachReturnCommand(inst, group, unit)
         local item = MENU_GROUP_COMMAND:New(group, command[1], parent, command[2])
         if item and item.Refresh then item:Refresh() end
       end
-      group.RHReturnParents[parent] = true
+      group.CTDReturnParents[parent] = true
     end
   end
 end
@@ -425,7 +425,7 @@ end
 
 function ctld.nearestTent(point, radius)
   local best, bestDist
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     if isLogisticsTent(static) then
       local d = util.distance(static, point)
       if d <= radius and (not bestDist or d < bestDist) then best, bestDist = static, d end
@@ -437,12 +437,12 @@ end
 -- The helicopter parks at the tent. The saved FARP point can be the pad or the zone center,
 -- which is far enough away that a 500 m check from the helicopter misses.
 function ctld.farpForReturn(point)
-  local reach = RH.config.farp.loadRadius or 150
+  local reach = CTD.config.farp.loadRadius or 150
   local tent = ctld.nearestTent(point, reach)
-  local farp = RH.logistics.farpAt(tent or point, tent and 1000 or 500)
+  local farp = CTD.logistics.farpAt(tent or point, tent and 1000 or 500)
   if farp or not tent then return farp, tent end
   local pad, padDist
-  for _, static in ipairs(RH.dcs.staticObjects()) do
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
     local kind = static.typeName or ""
     if (kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD") and static.side ~= "red" then
       local d = util.distance(static, tent)
@@ -451,10 +451,10 @@ function ctld.farpForReturn(point)
   end
   local spot = pad or tent
   local name = (pad and pad.name and pad.name ~= "" and pad.name) or (tent.name ~= "" and tent.name) or "FARP"
-  if RH.state.farps[name] then return RH.state.farps[name], tent end
-  return RH.logistics.register(name, spot, {
+  if CTD.state.farps[name] then return CTD.state.farps[name], tent end
+  return CTD.logistics.register(name, spot, {
     editor = true,
-    label = RH.logistics.pickFarpName(),
+    label = CTD.logistics.pickFarpName(),
   }), tent
 end
 
@@ -466,29 +466,29 @@ function ctld.returnCratesToTent(inst, group, unit)
     ctld.reply(group, "Park within 150 m of the FARP tent, then return the crates.")
     return
   end
-  local reach = RH.config.farp.loadRadius or 150
+  local reach = CTD.config.farp.loadRadius or 150
   if inst and ctld.spawnedCratesNearby(inst, point, reach) == 0 then
     local worth = 0
     local removed = 0
     for name, cargo in pairs(inst.DynamicCargo or {}) do
       local pos = ctld.cargoVec2(cargo)
       if pos and util.distance(pos, point) <= reach then
-        worth = worth + RH.logistics.crateWorth(cargo.GetName and cargo:GetName() or name)
+        worth = worth + CTD.logistics.crateWorth(cargo.GetName and cargo:GetName() or name)
         if cargo.Destroy then cargo:Destroy(false) end
         inst.DynamicCargo[name] = nil
         removed = removed + 1
       end
     end
     if removed > 0 then
-      local added = RH.logistics.returnCrates(farp, worth)
-      ctld.reply(group, string.format("%d crates returned to %s stock (now %s).", added, RH.logistics.displayName(farp),
-        RH.logistics.hasUnlimitedCrates(farp) and "unlimited" or tostring(farp.crates)))
+      local added = CTD.logistics.returnCrates(farp, worth)
+      ctld.reply(group, string.format("%d crates returned to %s stock (now %s).", added, CTD.logistics.displayName(farp),
+        CTD.logistics.hasUnlimitedCrates(farp) and "unlimited" or tostring(farp.crates)))
       return
     end
   end
   if not inst or not inst._RemoveCratesNearby then return end
   local previous = inst.CrateDistance
-  inst.CrateDistance = math.max(previous or 50, RH.config.farp.loadRadius or 150)
+  inst.CrateDistance = math.max(previous or 50, CTD.config.farp.loadRadius or 150)
   local ok, err = pcall(inst._RemoveCratesNearby, inst, group, unit)
   inst.CrateDistance = previous
   if not ok then util.log("return crates failed: %s", tostring(err)) end
@@ -533,7 +533,7 @@ function ctld.pilotPoint(group, unit)
 end
 
 function ctld.mashCargo(inst)
-  local wanted = RH.config.kits.mash.name
+  local wanted = CTD.config.kits.mash.name
   for _, list in ipairs({ inst.Cargo_Crates, inst.Cargo_Statics }) do
     for _, cargo in pairs(list or {}) do
       local name = cargo.GetName and cargo:GetName() or cargo.Name
@@ -550,8 +550,8 @@ function ctld.packMashNearby(inst, group, unit, announceMiss)
     if announceMiss then ctld.reply(group, "Cannot find the helicopter, so the MASH was left up.") end
     return false, false
   end
-  local reach = RH.config.mash.packRadius or 100
-  local name = RH.logistics.nearestPlayerMash(point, reach)
+  local reach = CTD.config.mash.packRadius or 100
+  local name = CTD.logistics.nearestPlayerMash(point, reach)
   if not name then
     if announceMiss then
       ctld.reply(group, string.format("No MASH within %d m. Land next to the hospital tent and pack again.", reach))
@@ -563,15 +563,15 @@ function ctld.packMashNearby(inst, group, unit, announceMiss)
     ctld.reply(group, "MASH crates are not on the CTLD list, so the tent was left up.")
     return false, true
   end
-  local count = RH.config.mash.crates or 6
+  local count = CTD.config.mash.crates or 6
   local placed = inst:_GetCrates(group, unit, cargo, count, false, true, true)
   if placed ~= true then
     ctld.reply(group, name .. " is still up. The crates were not placed.")
     return false, true
   end
-  local mash = RH.logistics.packMash(name)
+  local mash = CTD.logistics.packMash(name)
   local patients = mash and mash.patients or 0
-  local label = mash and RH.logistics.mashCallsign(mash) or "MASH"
+  local label = mash and CTD.logistics.mashCallsign(mash) or "MASH"
   local text = string.format("%s packed. %d MASH crates are on the ground. Load them with CTLD, or with the Chinook rearm and refuel cargo menu.", label, count)
   if patients > 0 then
     text = text .. string.format(" The %d patients there are no longer at a hospital.", patients)
@@ -595,45 +595,45 @@ function ctld.installHooks(inst)
   function inst:CanGetCrates(Group, Unit, Cargo, number, drop, pack)
     if pack then return true end
     local point = Unit and Unit.GetVec2 and Unit:GetVec2()
-    local farp = point and RH.logistics.farpAt(point)
-    if not farp and point and RH.logistics.nearestTent then
-      local tent = RH.logistics.nearestTent(point, RH.config.farp.loadRadius or 150)
-      if tent then farp = RH.logistics.farpAt(tent, 1000) end
+    local farp = point and CTD.logistics.farpAt(point)
+    if not farp and point and CTD.logistics.nearestTent then
+      local tent = CTD.logistics.nearestTent(point, CTD.config.farp.loadRadius or 150)
+      if tent then farp = CTD.logistics.farpAt(tent, 1000) end
     end
     if not farp then return true end
     local cargoName = Cargo:GetName()
     local kit = kitName(cargoName)
-    if (kit == "farp" or RH.logistics.isGeneralSupply(cargoName)) and not RH.logistics.hasUnlimitedCrates(farp) then
+    if (kit == "farp" or CTD.logistics.isGeneralSupply(cargoName)) and not CTD.logistics.hasUnlimitedCrates(farp) then
       ctld.reply(Group, "General supply and FARP crates are only available at Logistics Centers and ships.")
       return false
     end
     local count = tonumber(number) or Cargo:GetCratesNeeded() or 1
-    if not RH.logistics.takeCrates(farp, count) then
-      ctld.reply(Group, string.format("%s only has %d crates left. Ask a C-130 or a convoy to resupply it.", RH.logistics.displayName(farp), farp.crates))
+    if not CTD.logistics.takeCrates(farp, count) then
+      ctld.reply(Group, string.format("%s only has %d crates left. Ask a C-130 or a convoy to resupply it.", CTD.logistics.displayName(farp), farp.crates))
       return false
     end
     return true
   end
 
   function inst:OnAfterRemoveCratesNearby(From, Event, To, Group, Unit, Cargotable)
-    local farp = Unit and RH.logistics.farpAt(Unit:GetVec2(), 500)
+    local farp = Unit and CTD.logistics.farpAt(Unit:GetVec2(), 500)
     if farp and Cargotable then
       local worth = 0
       for _, cargo in pairs(Cargotable) do
         local name = cargo.GetName and cargo:GetName() or ""
-        worth = worth + RH.logistics.crateWorth(name)
+        worth = worth + CTD.logistics.crateWorth(name)
       end
-      local added = RH.logistics.returnCrates(farp, worth)
+      local added = CTD.logistics.returnCrates(farp, worth)
       if added > 0 then
-        ctld.reply(Group, string.format("%d crates returned to %s stock (now %s).", added, RH.logistics.displayName(farp),
-          RH.logistics.hasUnlimitedCrates(farp) and "unlimited" or tostring(farp.crates)))
+        ctld.reply(Group, string.format("%d crates returned to %s stock (now %s).", added, CTD.logistics.displayName(farp),
+          CTD.logistics.hasUnlimitedCrates(farp) and "unlimited" or tostring(farp.crates)))
       end
     end
   end
 
   function inst:OnAfterTroopsDeployed(From, Event, To, Group, Unit, Troops)
     if not Troops or not Troops:IsAlive() then return end
-    local wp = RH.markers.wpzoneFor(Troops:GetVec2())
+    local wp = CTD.markers.wpzoneFor(Troops:GetVec2())
     if wp then Troops:RouteGroundTo(COORDINATE:NewFromVec2(wp), 15, "Off Road", 2) end
   end
 
@@ -641,7 +641,7 @@ function ctld.installHooks(inst)
   -- waiting for it is what left the last site unsaved.
   function inst:OnBeforeCratesBuild(From, Event, To, Group, Unit, cargoName)
     if type(cargoName) == "table" and cargoName.GetName then cargoName = cargoName:GetName() end
-    if RH.logistics.isGeneralSupply(cargoName) then
+    if CTD.logistics.isGeneralSupply(cargoName) then
       ctld.reply(Group, "General supply is not a FARP. Drop it at a FARP tent and use Return crates to tent. Each crate adds 5.")
       return false
     end
@@ -650,19 +650,19 @@ function ctld.installHooks(inst)
 
   function inst:OnAfterCratesBuildStarted(From, Event, To, Group, Unit, cargoName)
     if type(cargoName) == "table" and cargoName.GetName then cargoName = cargoName:GetName() end
-    if RH.logistics.isGeneralSupply(cargoName) then return end
-    if cargoName ~= RH.config.kits.farp.name then return end
+    if CTD.logistics.isGeneralSupply(cargoName) then return end
+    if cargoName ~= CTD.config.kits.farp.name then return end
     local point = ctld.buildPoint(Unit) or (Unit and Unit.GetVec2 and Unit:GetVec2())
     if not point then return end
     local player = Unit and Unit.GetPlayerName and Unit:GetPlayerName() or "A pilot"
-    local farp, reason = RH.logistics.buildFarp(point, player)
+    local farp, reason = CTD.logistics.buildFarp(point, player)
     if not farp then ctld.reply(Group, "FARP was not marked: " .. tostring(reason)) end
   end
 
   function inst:OnAfterCratesBuild(From, Event, To, Group, Unit, Vehicle)
     if not Group or not Vehicle then return end
     local kit = templateKit(Vehicle:GetName())
-    if kit == "generalSupply" or RH.logistics.isGeneralSupply(Vehicle:GetName()) then
+    if kit == "generalSupply" or CTD.logistics.isGeneralSupply(Vehicle:GetName()) then
       Vehicle:Destroy(false)
       ctld.reply(Group, "General supply is not a FARP. Use Return crates to tent. Each crate adds 5 to that FARP.")
       return
@@ -679,15 +679,15 @@ function ctld.installHooks(inst)
     if kit == "farp" then
       -- The spawned group is only the Humvee template CTLD needs in order to finish the build.
       Vehicle:Destroy(false)
-      if not RH.logistics.farpNear(point, 400) then
-        local farp, reason = RH.logistics.buildFarp(point, player)
+      if not CTD.logistics.farpNear(point, 400) then
+        local farp, reason = CTD.logistics.buildFarp(point, player)
         if not farp then ctld.reply(Group, "FARP was not marked: " .. tostring(reason)) end
       end
       return
     elseif kit == "mash" then
-      ok, reason = RH.logistics.buildMash(point, player)
+      ok, reason = CTD.logistics.buildMash(point, player)
     elseif kit == "outpost" then
-      ok = RH.logistics.buildBlueOutpost(point, player)
+      ok = CTD.logistics.buildBlueOutpost(point, player)
     elseif kit == "uhRepair" then
       ok = ctld.deployFatCow(point, Unit)
     end
@@ -705,7 +705,7 @@ function ctld.deployFatCow(point, Unit)
   local objects = UTILS.SpawnFARPAndFunctionalStatics(name, COORDINATE:NewFromVec2(point), ENUMS.FARPType.INVISIBLE,
     coalition.side.BLUE, country.id.USA, nil, nil, nil, nil, 50, nil, 0, 0, 0, name, false)
   local unitName = Unit and Unit:GetName()
-  local expiresAt = timer.getTime() + RH.config.kits.uhRepair.lifetime
+  local expiresAt = timer.getTime() + CTD.config.kits.uhRepair.lifetime
   local function remove()
     for _, obj in ipairs(objects or {}) do
       if obj and obj.Destroy then obj:Destroy(false) end

@@ -1,19 +1,19 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- REDFOR air reactions:
 --  * Mi-28 Havoc when an outpost is destroyed or a blue attack helicopter is spotted by red ground units.
 --  * MiG-29 / F-4 when a blue fixed-wing aircraft is airborne and detected. Fighters only hunt blue fixed wing.
 local redair = { helos = {}, fighters = {}, areaCooldowns = {}, lastFighterAt = -math.huge }
-RH.redair = redair
+CTD.redair = redair
 
-local function cfg() return RH.config.redAir end
+local function cfg() return CTD.config.redAir end
 
 local function prune(list)
   local alive = {}
   for _, g in ipairs(list) do
-    if RH.dcs.groupAliveCount(g) > 0 then table.insert(alive, g) end
+    if CTD.dcs.groupAliveCount(g) > 0 then table.insert(alive, g) end
   end
   return alive
 end
@@ -26,15 +26,15 @@ function redair.launchHavoc(target, reason)
   redair.helos = prune(redair.helos)
   if #redair.helos >= cfg().maxAttackHelos then return nil end
   local key = cooldownKey(target)
-  local now = RH.dcs.now()
+  local now = CTD.dcs.now()
   if redair.areaCooldowns[key] and now < redair.areaCooldowns[key] then return nil end
-  local base = RH.dcs.nearestZone(RH.config.prefixes.redHeliBase, target)
+  local base = CTD.dcs.nearestZone(CTD.config.prefixes.redHeliBase, target)
   if not base then return nil end
-  local g = RH.dcs.spawnAttackHelo(RH.config.templates.attackHelo, base.point, target, "Havoc")
+  local g = CTD.dcs.spawnAttackHelo(CTD.config.templates.attackHelo, base.point, target, "Havoc")
   if g then
     table.insert(redair.helos, g)
     redair.areaCooldowns[key] = now + cfg().areaCooldown
-    RH.dcs.message("blue", "Warning: REDFOR Mi-28 Havoc launched (" .. reason .. ").", 15)
+    CTD.dcs.message("blue", "Warning: REDFOR Mi-28 Havoc launched (" .. reason .. ").", 15)
   end
   return g
 end
@@ -45,16 +45,16 @@ end
 
 function redair.launchFighter(targetPlayer)
   redair.fighters = prune(redair.fighters)
-  local now = RH.dcs.now()
+  local now = CTD.dcs.now()
   if #redair.fighters >= cfg().maxFighters or now - redair.lastFighterAt < cfg().fighterCooldown then return nil end
-  local base = RH.dcs.nearestZone(RH.config.prefixes.redAirBase, targetPlayer.pos)
+  local base = CTD.dcs.nearestZone(CTD.config.prefixes.redAirBase, targetPlayer.pos)
   if not base then return nil end
-  local tpl = RH.config.templates.fighters
-  local g = RH.dcs.spawnInterceptor(tpl[math.random(#tpl)], base.point, targetPlayer.unitName, "Red CAP")
+  local tpl = CTD.config.templates.fighters
+  local g = CTD.dcs.spawnInterceptor(tpl[math.random(#tpl)], base.point, targetPlayer.unitName, "Red CAP")
   if g then
     table.insert(redair.fighters, g)
     redair.lastFighterAt = now
-    RH.dcs.message("blue", "Warning: REDFOR fighters scrambled against blue fixed wing.", 15)
+    CTD.dcs.message("blue", "Warning: REDFOR fighters scrambled against blue fixed wing.", 15)
   end
   return g
 end
@@ -65,14 +65,14 @@ end
 
 -- A player counts as spotted when a red ground unit within detection range has line of sight to them.
 function redair.spotted(player)
-  for _, red in ipairs(RH.dcs.groundUnitsInRadius("red", player.pos, cfg().detectionRange)) do
-    if RH.dcs.lineOfSight(red.pos3 or red.pos, player.pos3 or player.pos) then return true end
+  for _, red in ipairs(CTD.dcs.groundUnitsInRadius("red", player.pos, cfg().detectionRange)) do
+    if CTD.dcs.lineOfSight(red.pos3 or red.pos, player.pos3 or player.pos) then return true end
   end
   return false
 end
 
 function redair.tick()
-  for _, p in ipairs(RH.dcs.players()) do
+  for _, p in ipairs(CTD.dcs.players()) do
     if p.coalition == "blue" and not p.onGround then
       if p.category == "plane" then
         if redair.spotted(p) then redair.launchFighter(p) end
@@ -84,23 +84,23 @@ function redair.tick()
 end
 
 function redair.start()
-  RH.every(cfg().checkInterval, redair.tick, 60)
+  CTD.every(cfg().checkInterval, redair.tick, 60)
 end
 
 -- Paratroopers: random red infantry dropped around the map after every restart.
 local paratroopers = {}
-RH.paratroopers = paratroopers
+CTD.paratroopers = paratroopers
 
 function paratroopers.spawn()
-  local zones = RH.dcs.zonesWithPrefix(RH.config.prefixes.paraZone)
-  if #zones == 0 and RH.factories then zones = RH.factories.areas end
+  local zones = CTD.dcs.zonesWithPrefix(CTD.config.prefixes.paraZone)
+  if #zones == 0 and CTD.factories then zones = CTD.factories.areas end
   if #zones == 0 then return 0 end
-  local tpl = RH.config.templates.paratroopers
+  local tpl = CTD.config.templates.paratroopers
   local spawned = 0
-  for i = 1, RH.config.paratroopers.groupsPerRestart do
+  for i = 1, CTD.config.paratroopers.groupsPerRestart do
     local zone = zones[math.random(#zones)]
     local radius = (zone.radius and zone.radius > 0) and zone.radius or 3000
-    if RH.dcs.spawnGroup(tpl[math.random(#tpl)], util.randomPointInCircle(zone.point, radius), "Paratroopers") then
+    if CTD.dcs.spawnGroup(tpl[math.random(#tpl)], util.randomPointInCircle(zone.point, radius), "Paratroopers") then
       spawned = spawned + 1
     end
   end

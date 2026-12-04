@@ -8,6 +8,8 @@
   - With -Desanitize, edits <DCS install>\Scripts\MissionScripting.lua so missions can save files
     (keeps a backup next to it). This needs an Administrator PowerShell when DCS is under Program Files.
 
+  - With -Migrate, adds a one-time hook that converts a war saved under the old names on the next DCS start.
+
   Run it again after every update of this repo, and -Desanitize again after every DCS update.
 
 .EXAMPLE
@@ -22,6 +24,8 @@ param(
   [switch]$Server,
   # Edit MissionScripting.lua so the campaign can save. Needs Administrator for Program Files installs.
   [switch]$Desanitize,
+  # One time only: convert a war saved under the old names to the Chuck's Thunderdome names on the next DCS start.
+  [switch]$Migrate,
   # Override the Saved Games\DCS... folder.
   [string]$SavedGamesDir,
   # Override the DCS install folder (the one containing bin\ and Scripts\).
@@ -98,8 +102,8 @@ Ok (Join-Path $missionDir "ctd_loader.lua")
 
 Step "Copying server hook"
 Copy-Item -Force (Join-Path $repo "server\Hooks\ctd_hooks.lua") (Join-Path $hooksDir "ctd_hooks.lua")
-Copy-Item -Force (Join-Path $repo "mission\src\rh\miz.lua") (Join-Path $hooksDir "ctd_miz.lua")
-Copy-Item -Force (Join-Path $repo "mission\src\rh\inflate.lua") (Join-Path $hooksDir "inflate.lua")
+Copy-Item -Force (Join-Path $repo "mission\src\ctd\miz.lua") (Join-Path $hooksDir "ctd_miz.lua")
+Copy-Item -Force (Join-Path $repo "mission\src\ctd\inflate.lua") (Join-Path $hooksDir "inflate.lua")
 Ok (Join-Path $hooksDir "ctd_hooks.lua")
 Ok (Join-Path $hooksDir "ctd_miz.lua")
 Ok (Join-Path $hooksDir "inflate.lua")
@@ -110,6 +114,12 @@ foreach ($old in @("rh_hooks.lua", "rh_miz.lua")) {
     Remove-Item -Force $oldPath
     Ok "Removed old hook file $oldPath"
   }
+}
+if ($Migrate) {
+  Copy-Item -Force (Join-Path $repo "tools\migrate\ctd_migrate.lua") (Join-Path $hooksDir "ctd_migrate.lua")
+  Ok (Join-Path $hooksDir "ctd_migrate.lua")
+  Warn "Start DCS once. The old save and newest campaign file are converted before any mission loads."
+  Warn "The result is written to $(Join-Path $saved 'thunderdome\migration.txt'). Then host Missions\CTD Syria A.miz."
 }
 
 Step "Downloading MOOSE ($MooseVersion)"

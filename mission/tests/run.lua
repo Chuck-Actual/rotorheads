@@ -6,13 +6,13 @@ local LOGIC_MODULES = { "util", "config", "core", "world", "logistics", "outpost
 local T = { passed = 0, failed = 0, failures = {} }
 
 function T.fresh()
-  RH = nil
-  RH_CONFIG_OVERRIDES = nil
-  for _, m in ipairs(LOGIC_MODULES) do dofile("src/rh/" .. m .. ".lua") end
+  CTD = nil
+  CTD_CONFIG_OVERRIDES = nil
+  for _, m in ipairs(LOGIC_MODULES) do dofile("src/ctd/" .. m .. ".lua") end
   local fake = dofile("tests/fake_dcs.lua")
   local w = fake.new()
-  RH.dcs = w.dcs
-  RH.util.log = function() end
+  CTD.dcs = w.dcs
+  CTD.util.log = function() end
   math.randomseed(42)
   return w
 end
@@ -41,7 +41,7 @@ end
 
 _G.T = T
 
-local suites = { "test_util", "test_world", "test_miz", "test_markers", "test_logistics", "test_lives", "test_csar", "test_outposts", "test_factories", "test_convoy", "test_livemap", "test_hooks" }
+local suites = { "test_util", "test_world", "test_miz", "test_markers", "test_logistics", "test_lives", "test_csar", "test_outposts", "test_factories", "test_convoy", "test_livemap", "test_hooks", "test_migrate" }
 for _, s in ipairs(suites) do
   print(s)
   dofile("tests/" .. s .. ".lua")

@@ -1,11 +1,11 @@
-RH = RH or {}
+CTD = CTD or {}
 
-local util = RH.util
+local util = CTD.util
 
 -- Snapshot of every ground group, ship, and static. The server hook writes it into
 -- CTD Syria A.miz or B.miz, the file the next launch hosts and the Mission Editor opens.
 local world = {}
-RH.world = world
+CTD.world = world
 
 -- Recreated by other campaign systems. Saving them here would spawn a second copy.
 local EXCLUDE_PREFIXES = {
@@ -19,7 +19,7 @@ local EXCLUDE_PREFIXES = {
   "Supply convoy",
   "Convoy escort",
   "Mi-26 ",
-  "RH Pilot ",
+  "CTD Pilot ",
   "Downed Pilot",
 }
 
@@ -29,17 +29,17 @@ function world.excluded(name)
     if name:sub(1, #prefix) == prefix then return true end
   end
   -- The template itself stays in the mission file. A built copy is named with # or -1.
-  if name:sub(1, 7) == "RH_TPL_" and not string.find(name, "#", 1, true) and not string.find(name, "%-%d+$") then
+  if name:sub(1, 8) == "CTD_TPL_" and not string.find(name, "#", 1, true) and not string.find(name, "%-%d+$") then
     return true
   end
-  -- The hospital tent is spawned from RH.state.mashes. Saving it here put a second tent on the airfield.
-  if RH.logistics and RH.logistics.isMashTent and RH.logistics.isMashTent({ name = name }) then return true end
+  -- The hospital tent is spawned from CTD.state.mashes. Saving it here put a second tent on the airfield.
+  if CTD.logistics and CTD.logistics.isMashTent and CTD.logistics.isMashTent({ name = name }) then return true end
   return false
 end
 
 function world.farpOwned(name)
-  if type(name) ~= "string" or not RH.state or not RH.state.farps then return false end
-  for farpName, farp in pairs(RH.state.farps) do
+  if type(name) ~= "string" or not CTD.state or not CTD.state.farps then return false end
+  for farpName, farp in pairs(CTD.state.farps) do
     local labels = { farpName }
     if type(farp) == "table" then
       labels[#labels + 1] = farp.label
@@ -98,8 +98,8 @@ end
 -- What the hook needs to write every FARP into the mission file as a real pad with its own warehouse.
 function world.describeFarps(state)
   local farps = {}
-  for _, name in ipairs(util.keys(RH.state.farps or {})) do
-    local farp = RH.state.farps[name]
+  for _, name in ipairs(util.keys(CTD.state.farps or {})) do
+    local farp = CTD.state.farps[name]
     if type(farp) == "table" and (farp.pending or farp.built or farp.editor) and farp.x and farp.y then
       farps[#farps + 1] = {
         name = name, x = farp.x, y = farp.y, lc = farp.lc == true, editor = farp.editor == true,
@@ -109,17 +109,17 @@ function world.describeFarps(state)
   end
   state.farps = farps
   local pads = {}
-  for name, stock in pairs(RH.state.padStock or {}) do
+  for name, stock in pairs(CTD.state.padStock or {}) do
     if type(stock) == "table" and type(stock.fuelKg) == "number" and stock.fuelKg >= 0 and stock.fuelKg < 1000000 then
       pads[name] = stock.fuelKg
     end
   end
   state.pads = pads
-  local fcfg = RH.config.farp or {}
+  local fcfg = CTD.config.farp or {}
   state.farpServices = fcfg.services
   state.airframes = fcfg.airframes
   local helicopters = {}
-  for typeName, info in pairs(RH.config.airframes or {}) do
+  for typeName, info in pairs(CTD.config.airframes or {}) do
     if type(info) == "table" and not info.fixedWing then helicopters[#helicopters + 1] = typeName end
   end
   table.sort(helicopters)
@@ -128,8 +128,8 @@ end
 
 -- A mission the hook wrote carries this zone. In that file the units are already the war.
 function world.isSaveCopy()
-  if not RH.dcs.zonesWithPrefix then return false end
-  local ok, zones = pcall(RH.dcs.zonesWithPrefix, "RH_SAVE_COPY")
+  if not CTD.dcs.zonesWithPrefix then return false end
+  local ok, zones = pcall(CTD.dcs.zonesWithPrefix, "CTD_SAVE_COPY")
   return ok and type(zones) == "table" and #zones > 0
 end
 
@@ -137,17 +137,17 @@ end
 world.STALE_AFTER = 300
 
 function world.saveCopyIsStale(saved)
-  if not RH.dcs.zoneProperty or type(saved) ~= "table" or type(saved.savedAt) ~= "number" then return false end
-  local ok, stamp = pcall(RH.dcs.zoneProperty, "RH_SAVE_COPY", "savedAt")
+  if not CTD.dcs.zoneProperty or type(saved) ~= "table" or type(saved.savedAt) ~= "number" then return false end
+  local ok, stamp = pcall(CTD.dcs.zoneProperty, "CTD_SAVE_COPY", "savedAt")
   stamp = ok and tonumber(stamp) or nil
   if not stamp or stamp <= 0 then return false end
   return saved.savedAt - stamp > world.STALE_AFTER
 end
 
 function world.capture()
-  if not RH.dcs.snapshotGround then return false end
-  local roster = RH.dcs.snapshotGround() or {}
-  local state = RH.state.world or { baseline = {} }
+  if not CTD.dcs.snapshotGround then return false end
+  local roster = CTD.dcs.snapshotGround() or {}
+  local state = CTD.state.world or { baseline = {} }
   state.baseline = state.baseline or {}
   if not state.baselineReady then
     state.baseline = {}
@@ -172,10 +172,10 @@ function world.capture()
   state.seen = state.seen or {}
   for _, obj in ipairs(objects) do state.seen[obj.name] = true end
   world.describeFarps(state)
-  state.savedAt = RH.dcs.wallclock()
-  RH.state.world = state
-  local path = RH.dcs.savePath and RH.dcs.savePath("world.lua")
-  if path and RH.dcs.writeFile then RH.dcs.writeFile(path, util.serialize(state)) end
+  state.savedAt = CTD.dcs.wallclock()
+  CTD.state.world = state
+  local path = CTD.dcs.savePath and CTD.dcs.savePath("world.lua")
+  if path and CTD.dcs.writeFile then CTD.dcs.writeFile(path, util.serialize(state)) end
   world._payload = util.serialize(state)
   return true
 end
@@ -206,18 +206,18 @@ function world.installOfficialSave()
     return
   end
   dcsWorld.setPersistenceHandler("Thunderdome", function()
-    return { campaign = RH.state }
+    return { campaign = CTD.state }
   end)
   util.log("campaign will be stored inside a DCS Save Mission file")
 end
 
 function world.readOfficialSave()
-  if RH.state.world and RH.state.world.baselineReady then return false end
+  if CTD.state.world and CTD.state.world.baselineReady then return false end
   local dcsWorld = _G.world
   if type(dcsWorld) ~= "table" or type(dcsWorld.getPersistenceData) ~= "function" then return false end
   local ok, data = pcall(dcsWorld.getPersistenceData, "Thunderdome")
   if not ok or type(data) ~= "table" or type(data.campaign) ~= "table" then return false end
-  for k, v in pairs(data.campaign) do RH.state[k] = v end
+  for k, v in pairs(data.campaign) do CTD.state[k] = v end
   util.log("loaded the campaign stored in this mission's DCS save")
   return true
 end
@@ -229,30 +229,30 @@ function world.planSaveCopy(saved, alive)
 end
 
 function world.restore()
-  local saved = RH.state.world
-  if not saved or not saved.baselineReady or not RH.dcs.groundRoster then return { spawn = {}, destroy = {}, adopt = {}, refresh = {} } end
+  local saved = CTD.state.world
+  if not saved or not saved.baselineReady or not CTD.dcs.groundRoster then return { spawn = {}, destroy = {}, adopt = {}, refresh = {} } end
   world.hostingSaveCopy = world.isSaveCopy()
   if world.hostingSaveCopy and world.saveCopyIsStale(saved) then
     world.hostingSaveCopy = false
     util.log("world restore: the hosted save copy is older than the campaign save, so missing units are put back")
-    RH.dcs.message("all", "THUNDERDOME: this campaign file is older than the save. Host the newer CTD Syria A or B file. Missing units were put back from the save.", 60)
+    CTD.dcs.message("all", "THUNDERDOME: this campaign file is older than the save. Host the newer CTD Syria A or B file. Missing units were put back from the save.", 60)
   end
   local plan
   if world.hostingSaveCopy then
-    plan = world.planSaveCopy(saved, RH.dcs.groundRoster())
+    plan = world.planSaveCopy(saved, CTD.dcs.groundRoster())
     util.log("world restore: the hosted mission is a save copy, so its units are used as they are")
   else
-    plan = world.plan(saved, RH.dcs.groundRoster())
+    plan = world.plan(saved, CTD.dcs.groundRoster())
   end
   for _, name in ipairs(plan.destroy) do
-    if RH.dcs.destroyNamed then RH.dcs.destroyNamed(name) end
+    if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(name) end
   end
   for _, obj in ipairs(plan.refresh) do
-    if RH.dcs.destroyNamed then RH.dcs.destroyNamed(obj.name) end
-    if RH.dcs.spawnSnapshot then RH.dcs.spawnSnapshot(obj) end
+    if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(obj.name) end
+    if CTD.dcs.spawnSnapshot then CTD.dcs.spawnSnapshot(obj) end
   end
   for _, obj in ipairs(plan.spawn) do
-    if RH.dcs.spawnSnapshot then RH.dcs.spawnSnapshot(obj) end
+    if CTD.dcs.spawnSnapshot then CTD.dcs.spawnSnapshot(obj) end
   end
   saved.baseline = saved.baseline or {}
   for _, name in ipairs(plan.adopt) do saved.baseline[name] = true end

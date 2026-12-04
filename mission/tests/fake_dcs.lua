@@ -1,5 +1,5 @@
--- In-memory stand-in for RH.dcs so campaign logic can be tested outside DCS.
-local util = RH.util
+-- In-memory stand-in for CTD.dcs so campaign logic can be tested outside DCS.
+local util = CTD.util
 
 local fake = {}
 
@@ -140,7 +140,7 @@ function fake.new()
   function dcs.airbases() return w.airbases end
   function dcs.nearBase(pos, radius)
     for _, ab in ipairs(w.airbases) do if util.distance(ab.point, pos) <= radius then return true end end
-    for _, f in pairs(RH.state.farps) do if util.distance(f, pos) <= radius then return true end end
+    for _, f in pairs(CTD.state.farps) do if util.distance(f, pos) <= radius then return true end end
     return false
   end
   function dcs.lineOfSight() return true end
