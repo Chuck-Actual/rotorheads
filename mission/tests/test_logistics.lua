@@ -533,43 +533,45 @@ T.test("clicking a troop entry loads one squad without a quantity submenu", func
   MENU_GROUP_COMMAND = nil
 end)
 
-T.test("a CTLD crate is not saved by the world snapshot", function()
-  T.fresh()
-  T.eq(CTD.world.excluded("NASAMS LN C-Container-48213"), true)
-  T.eq(CTD.world.excluded("General supply x5-Container-7"), true)
-  T.eq(CTD.world.excluded("CTD_TPL_BLUE_NASAMS_LNC#001"), false)
-end)
-
-T.test("after the first launch ctld.csv brings back crates and not vehicles", function()
+T.test("a crate restored from the campaign file can be built again", function()
   T.fresh()
   dofile("src/ctd/ctld.lua")
-  local destroyed = {}
-  CTD.dcs.snapshotGround = function()
+  local function cargoType(name)
     return {
-      { kind = "static", name = "NASAMS LN C-Container-11" },
-      { kind = "static", name = "Shed" },
+      GetName = function() return name end,
+      GetTemplates = function() return { "CTD_TPL_BLUE_STRYKER" } end,
+      GetType = function() return "vehicle" end,
+      GetCratesNeeded = function() return 1 end,
+      GetStaticTypeAndShape = function() return "Cargos", "container_cargo", nil end,
+      PerCrateMass = 500,
     }
   end
-  CTD.dcs.destroyNamed = function(name) destroyed[#destroyed + 1] = name end
-  local injected = { vehicles = 0, statics = 0 }
-  local inst = {
-    InjectVehicles = function() injected.vehicles = injected.vehicles + 1 end,
-    InjectTroops = function() injected.vehicles = injected.vehicles + 1 end,
-  }
-  inst.onafterLoad = function(self)
-    self:InjectVehicles()
-    self:InjectTroops()
-    injected.statics = injected.statics + 1
+  local made = {}
+  CTLD_CARGO = { New = function(_, id, name, templates, sorte, moved, direct, need, positionable, dropped)
+    local c = { id = id, name = name, positionable = positionable, dropped = dropped, need = need }
+    function c:SetStaticTypeAndShape() end
+    function c:GetPositionable() return self.positionable end
+    made[#made + 1] = c
+    return c
+  end }
+  STATIC = { FindByName = function(_, name) return { GetName = function() return name end } end }
+  CTD.dcs.snapshotGround = function()
+    return {
+      { kind = "static", name = "M1126 Stryker ICV-76718" },
+      { kind = "static", name = "NASAMS LN C-Container-11" },
+      { kind = "static", name = "FARP OUTLAW Humvee-1" },
+      { kind = "vehicle", name = "M1126 Stryker ICV-5" },
+    }
   end
-  CTD.ctld.installCrateLoad(inst, true)
-  inst:onafterLoad()
-  T.eq(inst.loadSavedCrates, true)
-  T.eq(injected.vehicles, 0)
-  T.eq(injected.statics, 1)
-  T.eq(#destroyed, 1)
-  T.eq(destroyed[1], "NASAMS LN C-Container-11")
-  inst:InjectVehicles()
-  T.eq(injected.vehicles, 1, "vehicle injection works again after the load")
+  local inst = { Cargo_Crates = { cargoType("M1126 Stryker ICV"), cargoType("NASAMS LN C") }, Spawned_Cargo = {} }
+  T.eq(CTD.ctld.adoptCrates(inst), 2)
+  T.eq(made[1].name, "M1126 Stryker ICV")
+  T.eq(made[1].dropped, true, "Build only takes dropped crates")
+  T.eq(made[1].positionable:GetName(), "M1126 Stryker ICV-76718")
+  T.eq(made[2].name, "NASAMS LN C")
+  T.eq(#inst.Spawned_Cargo, 2)
+  T.eq(CTD.ctld.adoptCrates(inst), 0, "a crate CTLD already knows is not entered twice")
+  CTLD_CARGO, STATIC = nil, nil
 end)
 
 T.test("general supply cannot be built into a FARP", function()

@@ -331,6 +331,49 @@ local function maxId(mission)
   return max
 end
 
+-- DCS numbers dynamic-slot aircraft groups from 1000000 up. A mission group with an id in that
+-- range shares it with a later respawn, and DCS then names the helicopter's group after the
+-- mission group, so CTLD and CSAR never see the player. Returns old unit id -> new unit id.
+miz.DYNAMIC_ID_START = 1000000
+
+local function lowIds(mission)
+  local idMap = {}
+  local max = 1000
+  local function see(n)
+    if type(n) == "number" and n < miz.DYNAMIC_ID_START and n > max then max = n end
+  end
+  local function each(fn)
+    walkCountries(mission, function(_, country)
+      for _, bucket in ipairs({ "vehicle", "ship", "static", "plane", "helicopter" }) do
+        local groups = country[bucket] and country[bucket].group
+        for _, group in pairs(type(groups) == "table" and groups or {}) do
+          if type(group) == "table" then fn(group) end
+        end
+      end
+    end)
+  end
+  each(function(group)
+    see(group.groupId)
+    for _, unit in pairs(type(group.units) == "table" and group.units or {}) do
+      if type(unit) == "table" then see(unit.unitId) end
+    end
+  end)
+  each(function(group)
+    if type(group.groupId) == "number" and group.groupId >= miz.DYNAMIC_ID_START then
+      max = max + 1
+      group.groupId = max
+    end
+    for _, unit in pairs(type(group.units) == "table" and group.units or {}) do
+      if type(unit) == "table" and type(unit.unitId) == "number" and unit.unitId >= miz.DYNAMIC_ID_START then
+        max = max + 1
+        idMap[unit.unitId] = max
+        unit.unitId = max
+      end
+    end
+  end)
+  return idMap
+end
+
 local function denseGroups(groups, drop, droppedIds)
   local kept = {}
   for _, group in pairs(groups or {}) do
@@ -667,6 +710,7 @@ function miz.patch(mission, world)
       end
     end
   end)
+  result.idMap = lowIds(mission)
 
   local farpByName = {}
   for _, rec in ipairs(world.farps or {}) do
@@ -771,6 +815,11 @@ function miz.patchWarehouses(warehouses, result, world)
   warehouses.airports = warehouses.airports or {}
   local list = warehouses.warehouses
   for _, id in ipairs(result.droppedIds or {}) do list[id] = nil end
+  local moved = {}
+  for old, new in pairs(result.idMap or {}) do
+    if list[old] ~= nil then moved[new] = list[old]; list[old] = nil end
+  end
+  for new, entry in pairs(moved) do list[new] = entry end
   for _, pad in ipairs(result.newPads or {}) do
     if type(pad.unitId) == "number" then
       pad.airframes = world and world.airframes

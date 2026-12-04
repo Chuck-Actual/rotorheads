@@ -276,7 +276,9 @@ local function collect(side, point, radius, groundOnly)
     local cats = groundOnly and { Group.Category.GROUND } or { Group.Category.GROUND, Group.Category.HELICOPTER, Group.Category.AIRPLANE }
     for _, cat in ipairs(cats) do
       for _, g in ipairs(coalition.getGroups(sideId, cat)) do
-        for _, u in ipairs(g:getUnits()) do
+        -- getGroups can return a group whose getUnits throws "Group doesn't exist".
+        local ok, units = pcall(g.getUnits, g)
+        for _, u in ipairs(ok and units or {}) do
           if u:isExist() and u:getLife() > 0 then table.insert(out, unitInfo(u)) end
         end
       end

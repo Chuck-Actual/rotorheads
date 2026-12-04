@@ -225,10 +225,17 @@ T.test("a marked FARP goes into td_syria_start.miz as a real pad with a limited 
   T.eq(entry.aircrafts.planes["C-130J-30"], nil)
   local srcDir = unpack(readFile("td_syria_start.miz"))
   local before = assert(miz.loadTable(readFile(srcDir .. "/warehouses"), "warehouses"))
-  local editorPadId = staticsNamed(assert(miz.loadMission(readFile(srcDir .. "/mission"))))["static1-4#group"].units[1].unitId
+  local oldFound = staticsNamed(assert(miz.loadMission(readFile(srcDir .. "/mission"))))
+  local editorPadId = found["static1-4#group"].units[1].unitId
+  local newIdFor = {}
+  for key, group in pairs(oldFound) do
+    if type(group) == "table" and found[key] then
+      for i, u in ipairs(group.units or {}) do newIdFor[u.unitId] = found[key].units[i] and found[key].units[i].unitId end
+    end
+  end
   for id, old in pairs(before.warehouses) do
-    local new = wh.warehouses[id]
-    T.ok(new, "editor warehouse " .. tostring(id) .. " is kept")
+    local new = wh.warehouses[newIdFor[id] or id]
+    T.ok(new, "editor warehouse " .. tostring(id) .. " is kept under the unit's new id")
     T.eq(new.dynamicSpawn, old.dynamicSpawn)
     T.eq(new.unlimitedFuel, old.unlimitedFuel)
   end
@@ -277,6 +284,43 @@ T.test("exporting the save copy again keeps one pad, one id, and one warehouse e
   for _, z in pairs(m2.triggers.zones) do if z.name == "CTD_SAVE_COPY" then markers = markers + 1 end end
   T.eq(markers, 1)
   os.execute(string.format("rm -rf %q %q", dir1, dir2))
+end)
+
+T.test("no group or unit id in the campaign file is in the range DCS gives dynamic-slot aircraft", function()
+  local miz = loadMiz()
+  local bytes = readFile("td_syria_start.miz")
+  local dir0 = unpack(bytes)
+  local before = assert(miz.loadTable(readFile(dir0 .. "/warehouses"), "warehouses"))
+  local out = assert(miz.exportBytes(bytes, { baseline = {}, seen = {}, objects = {} }))
+  local dir = unpack(out)
+  local mission = assert(miz.loadMission(readFile(dir .. "/mission")))
+  local wh = assert(miz.loadTable(readFile(dir .. "/warehouses"), "warehouses"))
+  local groupIds, unitIds, high = {}, {}, 0
+  for _, side in pairs(mission.coalition) do
+    for _, country in pairs(side.country or {}) do
+      for _, bucket in ipairs({ "vehicle", "ship", "static", "plane", "helicopter" }) do
+        for _, group in pairs(country[bucket] and country[bucket].group or {}) do
+          if group.groupId >= miz.DYNAMIC_ID_START then high = high + 1 end
+          T.ok(not groupIds[group.groupId], "group id " .. group.groupId .. " is used once")
+          groupIds[group.groupId] = true
+          for _, unit in pairs(group.units or {}) do
+            if unit.unitId >= miz.DYNAMIC_ID_START then high = high + 1 end
+            T.ok(not unitIds[unit.unitId], "unit id " .. unit.unitId .. " is used once")
+            unitIds[unit.unitId] = true
+          end
+        end
+      end
+    end
+  end
+  T.eq(high, 0)
+  local nBefore, nAfter = 0, 0
+  for id in pairs(before.warehouses) do nBefore = nBefore + 1; T.ok(id >= miz.DYNAMIC_ID_START, "the start file has a high warehouse id") end
+  for id in pairs(wh.warehouses) do
+    nAfter = nAfter + 1
+    T.ok(unitIds[id], "warehouse " .. id .. " belongs to a unit in the file")
+  end
+  T.eq(nAfter, nBefore)
+  os.execute(string.format("rm -rf %q %q", dir0, dir))
 end)
 
 T.test("a saved unit that died leaves the file, and so does its warehouse entry", function()

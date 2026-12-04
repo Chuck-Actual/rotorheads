@@ -937,7 +937,9 @@ local function collect(side, point, radius, groundOnly)
     local cats = groundOnly and { Group.Category.GROUND } or { Group.Category.GROUND, Group.Category.HELICOPTER, Group.Category.AIRPLANE }
     for _, cat in ipairs(cats) do
       for _, g in ipairs(coalition.getGroups(sideId, cat)) do
-        for _, u in ipairs(g:getUnits()) do
+        -- getGroups can return a group whose getUnits throws "Group doesn't exist".
+        local ok, units = pcall(g.getUnits, g)
+        for _, u in ipairs(ok and units or {}) do
           if u:isExist() and u:getLife() > 0 then table.insert(out, unitInfo(u)) end
         end
       end
@@ -1721,12 +1723,6 @@ local EXCLUDE_PREFIXES = {
   "Downed Pilot",
 }
 
--- MOOSE CTLD names a crate "<cargo>-Container-<n>". CTLD reloads those from ctld.csv as cargo it can
--- build. A copy kept here came back as a plain static that CTLD could not find.
-function world.isCtldCrate(name)
-  return type(name) == "string" and string.find(name, "%-Container%-%d+$") ~= nil
-end
-
 function world.excluded(name)
   if type(name) ~= "string" or name == "" then return true end
   for _, prefix in ipairs(EXCLUDE_PREFIXES) do
@@ -1736,7 +1732,6 @@ function world.excluded(name)
   if name:sub(1, 8) == "CTD_TPL_" and not string.find(name, "#", 1, true) and not string.find(name, "%-%d+$") then
     return true
   end
-  if world.isCtldCrate(name) then return true end
   -- The hospital tent is spawned from CTD.state.mashes. Saving it here put a second tent on the airfield.
   if CTD.logistics and CTD.logistics.isMashTent and CTD.logistics.isMashTent({ name = name }) then return true end
   return false
@@ -4698,37 +4693,59 @@ function ctld.create()
   ctld.installMenus(inst)
   inst:__Start(2)
   ctld.rebuildNasams()
-  if inst.enableLoadSave then
-    ctld.installCrateLoad(inst, CTD.state.world and CTD.state.world.baselineReady)
+  -- Crates come back through the world snapshot and are adopted below. Loading them from
+  -- ctld.csv as well would put a second crate beside each one.
+  inst.loadSavedCrates = false
+  -- Once the world snapshot exists it restores vehicles itself. Loading CTLD's csv as well
+  -- would build a second copy. The first run still reads the csv.
+  if inst.enableLoadSave and not (CTD.state.world and CTD.state.world.baselineReady) then
     inst:__Load(10)
   end
+  CTD.after(5, function() ctld.adoptCrates(inst) end)
   return inst
 end
 
--- The world snapshot restores built vehicles and troops, so once it exists ctld.csv only brings
--- back crates. A crate left in the hosted campaign file is a plain static, so it is removed first.
-function ctld.installCrateLoad(inst, cratesOnly)
-  inst.loadSavedCrates = true
-  local stockLoad = inst.onafterLoad or (CTLD and CTLD.onafterLoad)
-  if not stockLoad then return end
-  function inst:onafterLoad(From, Event, To, path, filename)
-    local removed = 0
-    for _, obj in ipairs(CTD.dcs.snapshotGround and CTD.dcs.snapshotGround() or {}) do
-      if obj.kind == "static" and CTD.world.isCtldCrate(obj.name) then
-        CTD.dcs.destroyNamed(obj.name)
-        removed = removed + 1
-      end
-    end
-    if removed > 0 then util.log("removed %d crate statics from the mission file before CTLD loads its crates", removed) end
-    local vehicles, troops = self.InjectVehicles, self.InjectTroops
-    if cratesOnly then
-      self.InjectVehicles = function() end
-      self.InjectTroops = function() end
-    end
-    local ok, err = pcall(stockLoad, self, From, Event, To, path, filename)
-    self.InjectVehicles, self.InjectTroops = vehicles, troops
-    if not ok then util.log("CTLD load failed: %s", tostring(err)) end
+-- MOOSE names a dropped crate "<cargo>-<n>" and a crate it loaded from file "<cargo>-Container-<n>".
+function ctld.crateCargoFor(inst, name)
+  if type(name) ~= "string" then return nil end
+  local base = name:match("^(.-)%-Container%-%d+$") or name:match("^(.-)%-%d+$")
+  if not base then return nil end
+  for _, cargo in pairs(inst.Cargo_Crates or {}) do
+    if cargo.GetName and cargo:GetName() == base then return cargo end
   end
+  return nil
+end
+
+-- A crate restored from the campaign file is a plain static. CTLD builds only from its own
+-- Spawned_Cargo list, so each one is entered there as a dropped crate.
+function ctld.adoptCrates(inst)
+  if not (inst and CTLD_CARGO and STATIC and STATIC.FindByName and CTD.dcs.snapshotGround) then return 0 end
+  inst.Spawned_Cargo = inst.Spawned_Cargo or {}
+  local known = {}
+  for _, crate in pairs(inst.Spawned_Cargo) do
+    local obj = crate.GetPositionable and crate:GetPositionable()
+    local name = obj and obj.GetName and obj:GetName()
+    if name then known[name] = true end
+  end
+  local adopted = 0
+  for _, obj in ipairs(CTD.dcs.snapshotGround() or {}) do
+    local cargo = obj.kind == "static" and not known[obj.name] and ctld.crateCargoFor(inst, obj.name)
+    local static = cargo and STATIC:FindByName(obj.name, false)
+    if static then
+      local ok, err = pcall(function()
+        inst.CargoCounter = (inst.CargoCounter or 0) + 1
+        local crate = CTLD_CARGO:New(inst.CargoCounter, cargo:GetName(), cargo:GetTemplates(), cargo:GetType(),
+          true, false, cargo:GetCratesNeeded(), static, true, cargo.PerCrateMass, nil, cargo.Subcategory)
+        if crate.SetDisplayName and cargo.GetDisplayName then crate:SetDisplayName(cargo:GetDisplayName()) end
+        crate:SetStaticTypeAndShape(cargo:GetStaticTypeAndShape())
+        if cargo.TypeNames and UTILS and UTILS.DeepCopy then crate.TypeNames = UTILS.DeepCopy(cargo.TypeNames) end
+        table.insert(inst.Spawned_Cargo, crate)
+      end)
+      if ok then adopted = adopted + 1 else util.log("crate adopt %s: %s", tostring(obj.name), tostring(err)) end
+    end
+  end
+  if adopted > 0 then util.log("CTLD crates restored from the campaign file: %d", adopted) end
+  return adopted
 end
 
 -- Built vehicles stay on the crate. Moving them with Respawn appends another copy into the live group.
@@ -5684,11 +5701,13 @@ function csar.playerHelicopters()
   if not SET_GROUP then return list end
   local set = SET_GROUP:New():FilterCoalitions("blue"):FilterCategories("helicopter"):FilterOnce()
   for _, group in pairs(set:GetSet() or {}) do
-    local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
-    if unit and unit:IsAlive() and unit.IsPlayer and unit:IsPlayer() then
-      local player = unit.GetPlayerName and unit:GetPlayerName()
-      table.insert(list, { unit = unit, name = unit:GetName(), onDuty = player ~= nil and csar.duty[player] == true })
-    end
+    pcall(function()
+      local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
+      if unit and unit:IsAlive() and unit.IsPlayer and unit:IsPlayer() then
+        local player = unit.GetPlayerName and unit:GetPlayerName()
+        table.insert(list, { unit = unit, name = unit:GetName(), onDuty = player ~= nil and csar.duty[player] == true })
+      end
+    end)
   end
   return list
 end
@@ -6173,10 +6192,17 @@ end
 
 -- Called by the hook shortly before an automatic restart.
 function CTD.shutdown()
-  CTD.persistence.save()
-  if CTD.livemap then CTD.livemap.export() end
-  if CTD.ctld and CTD.ctld.instance then CTD.ctld.instance:__Save(1) end
-  if CTD.csar and CTD.csar.instance then CTD.csar.instance:__Save(1) end
+  -- Each save runs on its own, so a live map error cannot stop CTLD and CSAR from saving.
+  local steps = {
+    { "campaign", function() CTD.persistence.save() end },
+    { "live map", function() if CTD.livemap then CTD.livemap.export() end end },
+    { "CTLD", function() if CTD.ctld and CTD.ctld.instance then CTD.ctld.instance:__Save(1) end end },
+    { "CSAR", function() if CTD.csar and CTD.csar.instance then CTD.csar.instance:__Save(1) end end },
+  }
+  for _, step in ipairs(steps) do
+    local ok, err = pcall(step[2])
+    if not ok then util.log("shutdown %s save failed: %s", step[1], tostring(err)) end
+  end
 end
 
 function CTD.start()

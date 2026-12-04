@@ -409,11 +409,13 @@ function csar.playerHelicopters()
   if not SET_GROUP then return list end
   local set = SET_GROUP:New():FilterCoalitions("blue"):FilterCategories("helicopter"):FilterOnce()
   for _, group in pairs(set:GetSet() or {}) do
-    local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
-    if unit and unit:IsAlive() and unit.IsPlayer and unit:IsPlayer() then
-      local player = unit.GetPlayerName and unit:GetPlayerName()
-      table.insert(list, { unit = unit, name = unit:GetName(), onDuty = player ~= nil and csar.duty[player] == true })
-    end
+    pcall(function()
+      local unit = group.GetFirstUnitAlive and group:GetFirstUnitAlive()
+      if unit and unit:IsAlive() and unit.IsPlayer and unit:IsPlayer() then
+        local player = unit.GetPlayerName and unit:GetPlayerName()
+        table.insert(list, { unit = unit, name = unit:GetName(), onDuty = player ~= nil and csar.duty[player] == true })
+      end
+    end)
   end
   return list
 end

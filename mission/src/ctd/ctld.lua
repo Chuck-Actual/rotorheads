@@ -263,37 +263,59 @@ function ctld.create()
   ctld.installMenus(inst)
   inst:__Start(2)
   ctld.rebuildNasams()
-  if inst.enableLoadSave then
-    ctld.installCrateLoad(inst, CTD.state.world and CTD.state.world.baselineReady)
+  -- Crates come back through the world snapshot and are adopted below. Loading them from
+  -- ctld.csv as well would put a second crate beside each one.
+  inst.loadSavedCrates = false
+  -- Once the world snapshot exists it restores vehicles itself. Loading CTLD's csv as well
+  -- would build a second copy. The first run still reads the csv.
+  if inst.enableLoadSave and not (CTD.state.world and CTD.state.world.baselineReady) then
     inst:__Load(10)
   end
+  CTD.after(5, function() ctld.adoptCrates(inst) end)
   return inst
 end
 
--- The world snapshot restores built vehicles and troops, so once it exists ctld.csv only brings
--- back crates. A crate left in the hosted campaign file is a plain static, so it is removed first.
-function ctld.installCrateLoad(inst, cratesOnly)
-  inst.loadSavedCrates = true
-  local stockLoad = inst.onafterLoad or (CTLD and CTLD.onafterLoad)
-  if not stockLoad then return end
-  function inst:onafterLoad(From, Event, To, path, filename)
-    local removed = 0
-    for _, obj in ipairs(CTD.dcs.snapshotGround and CTD.dcs.snapshotGround() or {}) do
-      if obj.kind == "static" and CTD.world.isCtldCrate(obj.name) then
-        CTD.dcs.destroyNamed(obj.name)
-        removed = removed + 1
-      end
-    end
-    if removed > 0 then util.log("removed %d crate statics from the mission file before CTLD loads its crates", removed) end
-    local vehicles, troops = self.InjectVehicles, self.InjectTroops
-    if cratesOnly then
-      self.InjectVehicles = function() end
-      self.InjectTroops = function() end
-    end
-    local ok, err = pcall(stockLoad, self, From, Event, To, path, filename)
-    self.InjectVehicles, self.InjectTroops = vehicles, troops
-    if not ok then util.log("CTLD load failed: %s", tostring(err)) end
+-- MOOSE names a dropped crate "<cargo>-<n>" and a crate it loaded from file "<cargo>-Container-<n>".
+function ctld.crateCargoFor(inst, name)
+  if type(name) ~= "string" then return nil end
+  local base = name:match("^(.-)%-Container%-%d+$") or name:match("^(.-)%-%d+$")
+  if not base then return nil end
+  for _, cargo in pairs(inst.Cargo_Crates or {}) do
+    if cargo.GetName and cargo:GetName() == base then return cargo end
   end
+  return nil
+end
+
+-- A crate restored from the campaign file is a plain static. CTLD builds only from its own
+-- Spawned_Cargo list, so each one is entered there as a dropped crate.
+function ctld.adoptCrates(inst)
+  if not (inst and CTLD_CARGO and STATIC and STATIC.FindByName and CTD.dcs.snapshotGround) then return 0 end
+  inst.Spawned_Cargo = inst.Spawned_Cargo or {}
+  local known = {}
+  for _, crate in pairs(inst.Spawned_Cargo) do
+    local obj = crate.GetPositionable and crate:GetPositionable()
+    local name = obj and obj.GetName and obj:GetName()
+    if name then known[name] = true end
+  end
+  local adopted = 0
+  for _, obj in ipairs(CTD.dcs.snapshotGround() or {}) do
+    local cargo = obj.kind == "static" and not known[obj.name] and ctld.crateCargoFor(inst, obj.name)
+    local static = cargo and STATIC:FindByName(obj.name, false)
+    if static then
+      local ok, err = pcall(function()
+        inst.CargoCounter = (inst.CargoCounter or 0) + 1
+        local crate = CTLD_CARGO:New(inst.CargoCounter, cargo:GetName(), cargo:GetTemplates(), cargo:GetType(),
+          true, false, cargo:GetCratesNeeded(), static, true, cargo.PerCrateMass, nil, cargo.Subcategory)
+        if crate.SetDisplayName and cargo.GetDisplayName then crate:SetDisplayName(cargo:GetDisplayName()) end
+        crate:SetStaticTypeAndShape(cargo:GetStaticTypeAndShape())
+        if cargo.TypeNames and UTILS and UTILS.DeepCopy then crate.TypeNames = UTILS.DeepCopy(cargo.TypeNames) end
+        table.insert(inst.Spawned_Cargo, crate)
+      end)
+      if ok then adopted = adopted + 1 else util.log("crate adopt %s: %s", tostring(obj.name), tostring(err)) end
+    end
+  end
+  if adopted > 0 then util.log("CTLD crates restored from the campaign file: %d", adopted) end
+  return adopted
 end
 
 -- Built vehicles stay on the crate. Moving them with Respawn appends another copy into the live group.
