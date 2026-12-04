@@ -135,6 +135,17 @@ function logistics.assignFarpNames()
   end
 end
 
+-- The tent stands about 70 m from its pad. A pad with nothing there was decommissioned:
+-- DCS leaves the pad model, and the tent is already gone.
+function logistics.tentNear(point, radius)
+  radius = radius or 100
+  if not CTD.dcs.staticObjects or not point then return false end
+  for _, static in ipairs(CTD.dcs.staticObjects()) do
+    if logistics.isTent(static) and util.distance(static, point) <= radius then return true end
+  end
+  return false
+end
+
 function logistics.editorPads()
   local pads = {}
   if not CTD.dcs.staticObjects then return pads end
@@ -193,7 +204,9 @@ end
 -- A pad or tent with no CTD_FARP_ zone still holds crate stock. It is already in the mission, so it is not rebuilt.
 function logistics.discoverEditorPads()
   for i, pad in ipairs(logistics.editorPads()) do
-    registerEditorSite(pad.name, pad, i)
+    if not (CTD.state.retiredPads or {})[pad.name] and logistics.tentNear(pad, 100) then
+      registerEditorSite(pad.name, pad, i)
+    end
   end
   if not CTD.dcs.staticObjects then return end
   local tents = {}
@@ -1311,6 +1324,32 @@ function logistics.releaseRetiredPads()
   end
 end
 
+-- A pad that still exists after decommission has no tent. Drop the campaign record too,
+-- including one that an earlier launch adopted again, so the next file does not write the pad back.
+function logistics.dropBarePads()
+  local dropped = {}
+  local statics = CTD.dcs.staticObjects and CTD.dcs.staticObjects() or {}
+  local function barePad(static)
+    local kind = static.typeName or ""
+    local pad = kind == "FARP" or kind == "Invisible FARP" or kind == "SINGLE_HELIPAD" or kind == "FARP_SINGLE_01"
+    local fatcow = type(static.name) == "string" and static.name:sub(1, 8) == "Fat Cow "
+    return pad and not fatcow and static.side ~= "red" and static.name and not logistics.tentNear(static, 100)
+  end
+  for _, static in ipairs(statics) do
+    if barePad(static) then
+      local farp = CTD.state.farps and CTD.state.farps[static.name]
+      if farp and not farp.pending then CTD.state.farps[static.name] = nil end
+      if CTD.state.padStock then CTD.state.padStock[static.name] = nil end
+      logistics.retirePadName(static.name)
+      if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(static.name) end
+      dropped[#dropped + 1] = static.name
+    end
+  end
+  table.sort(dropped)
+  if #dropped > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  return dropped
+end
+
 -- A pad left behind by an earlier decommission is not one of the FARPs in the save.
 -- Remember it so the campaign file being written leaves it out.
 function logistics.retireOrphanPads()
@@ -1342,12 +1381,14 @@ function logistics.start()
   logistics.clearCarriedStock()
   logistics.spawnPlayerMashes()
   logistics.spawnBuilt()
+  logistics.dropBarePads()
   logistics.equipEditorFarps()
   logistics.trimHumvees()
   logistics.clearPads()
   logistics.syncPads()
   if CTD.after then
     local function catchLatePads()
+      logistics.dropBarePads()
       logistics.discoverEditorPads()
       logistics.equipEditorFarps()
       logistics.trimHumvees()

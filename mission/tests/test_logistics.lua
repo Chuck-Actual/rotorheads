@@ -244,7 +244,9 @@ T.test("editor pads take two different bank names and keep a crate count", funct
   local random = math.random
   math.random = function() return 1 end
   w.statics["static1-4"] = { alive = true, point = { x = 40763, y = 9580 }, typeName = "FARP" }
+  w.statics["static1-4 tent"] = { alive = true, point = { x = 40763, y = 9510 }, typeName = "FARP Tent" }
   w.statics["static1-5"] = { alive = true, point = { x = 46469, y = 6473 }, typeName = "FARP" }
+  w.statics["static1-5 tent"] = { alive = true, point = { x = 46469, y = 6403 }, typeName = "FARP Tent" }
   CTD.logistics.discoverEditorPads()
   math.random = random
   local first = CTD.state.farps["static1-4"]
@@ -820,6 +822,22 @@ T.test("an editor MASH zone is not spawned and its tent is removed", function()
   T.eq(CTD.state.world.baseline["MASH Bassel tent"], nil)
   T.ok(CTD.world.excluded("MASH Bassel tent"))
   T.ok(not CTD.world.excluded("CTD_FARP_Bassel Tent"))
+end)
+
+T.test("a pad with no tent is not adopted and leaves the campaign", function()
+  local w = setup()
+  w.statics["old pad"] = { alive = true, point = { x = 90000, y = 0 }, typeName = "FARP", side = "blue" }
+  w.statics["kept pad"] = { alive = true, point = { x = 120000, y = 0 }, typeName = "FARP", side = "blue" }
+  w.statics["kept tent"] = { alive = true, point = { x = 120000, y = -70 }, typeName = "FARP Tent", side = "blue" }
+  CTD.logistics.register("old pad", { x = 90000, y = 0 }, { editor = true, built = true, label = "FARP GHOST" })
+  local dropped = CTD.logistics.dropBarePads()
+  T.eq(dropped[1], "old pad")
+  T.eq(CTD.state.farps["old pad"], nil)
+  T.eq(CTD.state.retiredPads["old pad"], true)
+  CTD.logistics.discoverEditorPads()
+  T.eq(CTD.state.farps["old pad"], nil)
+  T.ok(CTD.state.farps["kept pad"])
+  T.eq(CTD.logistics.farpNameInUse("FARP GHOST"), false)
 end)
 
 T.test("decommissioning a FARP removes the pad and places one crate", function()

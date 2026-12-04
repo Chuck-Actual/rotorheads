@@ -1052,7 +1052,7 @@ function miz.patch(mission, world)
 
   -- A FARP marked this session has no pad yet. Writing it here makes it a pad DCS loads with the mission.
   for _, rec in ipairs(world.farps or {}) do
-    if type(rec.name) == "string" and not rec.editor and rec.x and rec.y and not findGroup(mission, rec.name) then
+    if type(rec.name) == "string" and not drop[rec.name] and not rec.editor and rec.x and rec.y and not findGroup(mission, rec.name) then
       local pad = {
         name = rec.name, kind = "static", type = "FARP", category = "Heliports", shape = "FARPS", farp = true,
         freq = rec.freq, x = rec.x, y = rec.y, heading = 0, coalition = "blue", country = rec.country or 2,
