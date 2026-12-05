@@ -1199,7 +1199,7 @@ function logistics.blueOutpostReasons()
   local _, _, maxCount = logistics.blueOutpostEdge()
   return {
     outside = "Outside the blue line.",
-    close = "Too close to another outpost or the logistics hub.",
+    close = "Too close to another outpost.",
     limit = string.format("The limit of %d outposts in this area has been reached.", maxCount),
     pack = "Packing this outpost would leave another outpost outside the blue line.",
     crates = "Outpost crates can only be taken from a logistics center or a FARP tent.",
@@ -1216,6 +1216,19 @@ end
 
 function logistics.isBlueOutpostName(name)
   return type(name) == "string" and name:sub(1, #"Blue Outpost ") == "Blue Outpost "
+end
+
+-- The kit copy CTLD just spawned, and the name we give it on the next launch.
+-- The template group itself stays in the mission. A MASH tent does not match this.
+function logistics.isBlueOutpostObject(name)
+  if logistics.isBlueOutpostName(name) then return true end
+  if type(name) ~= "string" then return false end
+  local template = CTD.config.kits and CTD.config.kits.outpost and CTD.config.kits.outpost.template
+  if template and name:sub(1, #template) == template and name ~= template then return true end
+  for _, bo in pairs(CTD.state.blueOutposts or {}) do
+    if bo.objectName == name then return true end
+  end
+  return false
 end
 
 function logistics.blueOutpostPoints(exceptName)
@@ -1343,9 +1356,6 @@ function logistics.validateBlueOutpost(point)
   local function nearerThanMile(other)
     return util.distance(other, point) < mile - 0.05
   end
-  for _, hub in ipairs(logistics.logisticsCenters()) do
-    if nearerThanMile(hub) then return false, reasons.close end
-  end
   for _, bo in pairs(CTD.state.blueOutposts or {}) do
     if nearerThanMile(bo) then return false, reasons.close end
   end
@@ -1423,13 +1433,19 @@ function logistics.outpostCrateSource(point)
   return bestUnlimited or bestLimited
 end
 
-function logistics.buildBlueOutpost(point, builtBy)
+function logistics.buildBlueOutpost(point, builtBy, objectName)
   local ok, reason = logistics.validateBlueOutpost(point)
   if not ok then return nil, reason end
   local name = logistics.nextBlueOutpostName()
   local edge = logistics.blueOutpostEdge()
-  CTD.state.blueOutposts[name] = { x = point.x, y = point.y, edge = edge }
-  if CTD.dcs.spawnOutpost then CTD.dcs.spawnOutpost(name, point) end
+  local record = { x = point.x, y = point.y, edge = edge }
+  if type(objectName) == "string" and objectName ~= "" then record.objectName = objectName end
+  CTD.state.blueOutposts[name] = record
+  -- CTLD already spawned the outpost unit. Keep it. A saved outpost has no live unit yet.
+  if not record.objectName and CTD.dcs.spawnOutpost then
+    CTD.dcs.spawnOutpost(name, point)
+    record.objectName = name
+  end
   logistics.drawBlueLines()
   CTD.dcs.message("blue", string.format("%s established %s. The blue line has grown.", builtBy or "A pilot", name), 15)
   return name
@@ -1465,17 +1481,29 @@ function logistics.nearestBlueOutpost(point, radius)
   return bestName, best, bestDist
 end
 
-function logistics.forgetBlueOutpostObject(name)
+function logistics.forgetBlueOutpostObject(name, bo)
+  bo = bo or (CTD.state.blueOutposts and CTD.state.blueOutposts[name])
+  local objectName = bo and bo.objectName
   local saved = CTD.state.world
   if saved and saved.objects then
     local objects = {}
     for _, obj in ipairs(saved.objects) do
-      if obj.name ~= name then objects[#objects + 1] = obj end
+      if obj.name ~= name and obj.name ~= objectName then objects[#objects + 1] = obj end
     end
     saved.objects = objects
   end
-  if saved and saved.baseline then saved.baseline[name] = nil end
-  if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(name) end
+  if saved and saved.baseline then
+    saved.baseline[name] = nil
+    if objectName then saved.baseline[objectName] = nil end
+  end
+  local function gone(object)
+    if not object then return end
+    if CTD.dcs.removeObject then CTD.dcs.removeObject(object) else
+      if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(object) end
+    end
+  end
+  gone(objectName)
+  if objectName ~= name then gone(name) end
   if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("blueoutpost-" .. name) end
 end
 
@@ -1485,7 +1513,7 @@ function logistics.packBlueOutpost(name)
   if not ok then return nil, reason end
   local bo = CTD.state.blueOutposts[name]
   CTD.state.blueOutposts[name] = nil
-  logistics.forgetBlueOutpostObject(name)
+  logistics.forgetBlueOutpostObject(name, bo)
   logistics.drawBlueLines()
   return bo
 end
@@ -1495,22 +1523,26 @@ function logistics.spawnBlueOutposts()
   if saved and saved.objects then
     local objects = {}
     for _, obj in ipairs(saved.objects) do
-      if not logistics.isBlueOutpostName(obj.name) then objects[#objects + 1] = obj end
+      if not logistics.isBlueOutpostObject(obj.name) then objects[#objects + 1] = obj end
     end
     saved.objects = objects
   end
   if saved and saved.baseline then
     for objName in pairs(saved.baseline) do
-      if logistics.isBlueOutpostName(objName) then saved.baseline[objName] = nil end
+      if logistics.isBlueOutpostObject(objName) then saved.baseline[objName] = nil end
     end
   end
   if CTD.dcs.staticObjects and CTD.dcs.destroyStatic then
     for _, static in ipairs(CTD.dcs.staticObjects()) do
-      if logistics.isBlueOutpostName(static.name) then CTD.dcs.destroyStatic(static.name) end
+      if logistics.isBlueOutpostObject(static.name) then
+        if CTD.dcs.removeObject then CTD.dcs.removeObject(static.name) else CTD.dcs.destroyStatic(static.name) end
+      end
     end
   end
   for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    if bo.objectName and bo.objectName ~= name and CTD.dcs.removeObject then CTD.dcs.removeObject(bo.objectName) end
     if CTD.dcs.spawnOutpost then CTD.dcs.spawnOutpost(name, bo) end
+    bo.objectName = name
   end
   logistics.drawBlueLines()
 end

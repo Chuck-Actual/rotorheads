@@ -380,6 +380,24 @@ function dcs.destroyGroup(groupName)
   if g and g:isExist() then g:destroy() end
 end
 
+-- A built outpost is the CTLD group (unit type "outpost"), not a static tent.
+-- The unit name often ends in #001 while the group name is the part before that.
+function dcs.removeObject(name)
+  if type(name) ~= "string" or name == "" then return end
+  dcs.destroyStatic(name)
+  dcs.destroyGroup(name)
+  dcs.destroyUnit(name)
+  if Unit and Unit.getByName then
+    local ok, u = pcall(Unit.getByName, name)
+    if ok and u and u.getGroup then
+      local g = u:getGroup()
+      if g and g.destroy then pcall(function() g:destroy() end) end
+    end
+  end
+  local hash = string.find(name, "#", 1, true)
+  if hash and hash > 1 then dcs.destroyGroup(name:sub(1, hash - 1)) end
+end
+
 function dcs.destroyUnit(unitName)
   local u = Unit.getByName(unitName)
   if u and u:isExist() then u:destroy() end
@@ -1125,10 +1143,10 @@ function dcs.spawnMash(name, point)
 end
 
 function dcs.spawnOutpost(name, point)
-  local c = COORDINATE:NewFromVec2(util.toVec2(point))
-  local tent = SPAWNSTATIC:NewFromType("Tent04", "Fortifications", country.id.USA)
-  tent:InitShape("M92_Tent04")
-  tent:SpawnFromCoordinate(c, 0, name)
+  -- Same object the OUTPOST kit places: a ground unit of type "outpost".
+  -- The MASH stays on Tent04 in spawnMash.
+  if dcs.objectExists(name) then return end
+  dcs.spawnVehicle(name, "outpost", point, 0)
 end
 
 return dcs

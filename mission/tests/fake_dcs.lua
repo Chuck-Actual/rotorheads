@@ -109,6 +109,13 @@ function fake.new()
   function dcs.groupPosition(name) return w.groups[name] and w.groups[name].pos end
   function dcs.groupLanded(name) return w.groups[name] and w.groups[name].landed or false end
   function dcs.destroyGroup(name) if w.groups[name] then w.groups[name].alive = 0 end end
+  function dcs.removeObject(name)
+    dcs.destroyStatic(name)
+    dcs.destroyGroup(name)
+    dcs.destroyUnit(name)
+    local hash = type(name) == "string" and string.find(name, "#", 1, true)
+    if hash and hash > 1 then dcs.destroyGroup(name:sub(1, hash - 1)) end
+  end
   function dcs.destroyUnit(name)
     table.insert(w.destroyedUnits, name)
     for _, u in ipairs(w.units) do if u.name == name then u.alive = false end end
@@ -206,7 +213,7 @@ function fake.new()
   function dcs.spawnOutpost(name, point)
     table.insert(w.outpostsSpawned, name)
     w.statics[name] = {
-      alive = true, typeName = "Tent04", display = "M92_Tent04", point = util.toVec2(point), side = "blue",
+      alive = true, typeName = "outpost", display = "outpost", point = util.toVec2(point), side = "blue",
     }
   end
 

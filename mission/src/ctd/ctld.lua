@@ -777,7 +777,7 @@ function ctld.packOutpostNearby(inst, group, unit, announceMiss)
   local name = CTD.logistics.nearestBlueOutpost(point, reach)
   if not name then
     if announceMiss then
-      ctld.reply(group, string.format("No outpost within %d m. Land next to the tent and pack again.", reach))
+      ctld.reply(group, string.format("No outpost within %d m. Land next to the outpost and pack again.", reach))
     end
     return false, false
   end
@@ -788,7 +788,7 @@ function ctld.packOutpostNearby(inst, group, unit, announceMiss)
   end
   local cargo = ctld.outpostCargo(inst)
   if not cargo or not inst._GetCrates then
-    ctld.reply(group, "Outpost crates are not on the CTLD list, so the tent was left up.")
+    ctld.reply(group, "Outpost crates are not on the CTLD list, so the outpost was left up.")
     return false, true
   end
   local count = CTD.config.kits.outpost.crates or 1
@@ -930,12 +930,14 @@ function ctld.installHooks(inst)
     elseif kit == "mash" then
       ok, reason = CTD.logistics.buildMash(point, player)
     elseif kit == "outpost" then
-      ok, reason = CTD.logistics.buildBlueOutpost(point, player)
+      local objectName = Vehicle.GetName and Vehicle:GetName() or nil
+      ok, reason = CTD.logistics.buildBlueOutpost(point, player, objectName)
     elseif kit == "uhRepair" then
       ok = ctld.deployFatCow(point, Unit)
     end
     if ok then
-      Vehicle:Destroy(false)
+      -- The MASH kit is a placeholder and is removed. The outpost kit is the outpost unit, so it stays.
+      if kit ~= "outpost" then Vehicle:Destroy(false) end
     else
       ctld.reply(Group, string.format("Cannot build here: %s. Pack the kit (CTLD > Pack) and move it.", tostring(reason)))
     end

@@ -38,19 +38,19 @@ T.test("the first outpost draws a dashed 4 mile circle and the hub draws nothing
   T.ok(not CTD.logistics.inBlueZone({ x = 10000, y = -(edge + 20) }))
 end)
 
-T.test("a new outpost has to be at least 1 mile from the hub and from other outposts", function()
-  hub()
+T.test("an outpost can sit on the logistics center and stays 1 mile from other outposts", function()
+  local w = hub()
   local _, mile = edgeMile()
-  local tooClose, why = CTD.logistics.buildBlueOutpost({ x = mile - 1, y = 0 }, "Viper")
-  T.eq(tooClose, nil)
-  T.eq(why, reasons().close)
-  local name = CTD.logistics.buildBlueOutpost({ x = mile, y = 0 }, "Viper")
-  T.eq(name, "Blue Outpost 01")
-  local near, nearWhy = CTD.logistics.buildBlueOutpost({ x = mile + mile - 1, y = 0 }, "Viper")
+  local onHub = CTD.logistics.buildBlueOutpost({ x = 0, y = 0 }, "Viper")
+  T.eq(onHub, "Blue Outpost 01")
+  T.eq(w.statics[onHub].typeName, "outpost")
+  local near, why = CTD.logistics.buildBlueOutpost({ x = mile - 1, y = 0 }, "Viper")
   T.eq(near, nil)
-  T.eq(nearWhy, reasons().close)
-  local nextName = CTD.logistics.buildBlueOutpost({ x = mile + mile, y = 0 }, "Viper")
+  T.eq(why, reasons().close)
+  local nextName = CTD.logistics.buildBlueOutpost({ x = mile, y = 0 }, "Viper")
   T.eq(nextName, "Blue Outpost 02")
+  T.ok(not CTD.logistics.isMashTent({ name = onHub, typeName = "outpost" }))
+  T.ok(CTD.logistics.isMashTent({ name = "MASH 01 tent", typeName = "Tent04", display = "M92_Tent04" }))
 end)
 
 T.test("the sixth outpost inside the line is refused and a far tent cannot start a second line", function()
@@ -200,7 +200,7 @@ T.test("the rear tent packs into 1 crate and the tent holding the line does not"
 end)
 
 T.test("CTLD tells the pilot the reason instead of nil", function()
-  hub()
+  local w = hub()
   dofile("src/ctd/ctld.lua")
   local replies = {}
   local inst = { _SendMessage = function(_, text) replies[#replies + 1] = text end }
@@ -213,7 +213,20 @@ T.test("CTLD tells the pilot the reason instead of nil", function()
     Destroy = function(self) self.destroyed = true end,
   }
   inst:OnAfterCratesBuild(nil, nil, nil, {}, { GetPlayerName = function() return "Viper" end }, vehicle)
-  T.eq(vehicle.destroyed, false)
+  T.eq(vehicle.destroyed, false, "the outpost unit CTLD spawned stays up")
+  T.eq(CTD.state.blueOutposts["Blue Outpost 01"].objectName, "CTD_TPL_BLUE_OUTPOST_KIT#001")
+  T.eq(w.outpostsSpawned[1], nil)
+  T.eq(#w.mashesSpawned, 0)
+  T.ok(CTD.world.excluded("CTD_TPL_BLUE_OUTPOST_KIT#001"))
+  T.ok(CTD.world.excluded("CTD_TPL_BLUE_OUTPOST_KIT"))
+  local near = {
+    destroyed = false,
+    GetName = function() return "CTD_TPL_BLUE_OUTPOST_KIT#002" end,
+    GetVec2 = function() return { x = 200, y = 0 } end,
+    Destroy = function(self) self.destroyed = true end,
+  }
+  inst:OnAfterCratesBuild(nil, nil, nil, {}, { GetPlayerName = function() return "Viper" end }, near)
+  T.eq(near.destroyed, false)
   T.ok(replies[#replies]:find("Too close", 1, true))
   T.ok(not replies[#replies]:find("nil", 1, true))
   local edge, mile = edgeMile()
@@ -270,6 +283,7 @@ T.test("a saved outpost comes back on the next launch with its circle", function
   CTD.logistics.start()
   T.eq(w.outpostsSpawned[1], "Blue Outpost 01")
   T.eq(w.statics["Blue Outpost 01"].alive, true)
+  T.eq(w.statics["Blue Outpost 01"].typeName, "outpost")
   T.eq(#CTD.state.world.objects, 1)
   T.eq(CTD.state.world.objects[1].name, "Humvee")
   T.eq(CTD.state.world.baseline["Blue Outpost 01"], nil)
