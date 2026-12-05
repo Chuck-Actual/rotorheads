@@ -5,7 +5,7 @@ Agents read this before editing. When you change a mechanic, update that mechani
 ## How an agent works here
 
 - Open new agents on this same project. `.cursor/rules/dcs-host.mdc` is always applied and points here.
-- Stay inside the mechanic you were asked about. FARP warehouse and pad stock are not part of a CTLD task.
+- Stay inside the mechanic you were asked about. FARP warehouse and pad stock are not part of a CTLD task. The counts and the pad rules are locked in `.cursor/rules/farp-warehouse.mdc`, and `mission/tests/test_farp_contract.lua` fails when they move.
 - Edit `mission/src/ctd/*.lua`. From `mission/`, run `lua5.1 tests/run.lua` and then `lua5.1 tools/build.lua`. Commit `mission/dist/thunderdome.lua` with the source change.
 - The owner replaces `C:\Users\Hill\Saved Games\DCS\Missions\Thunderdome\thunderdome.lua`, quits the mission to the main menu, and hosts the newest `td_syria_a.miz` or `td_syria_b.miz` (see Campaign files). Replacing the script does not reload a mission that is already running.
 - Editor changes go into the newest campaign file, saved under the same name with the server stopped. `td_syria_start.miz` is only the start of a fresh war.
