@@ -1180,6 +1180,48 @@ T.test("a save copy retires a built FARP whose pad was deleted in the editor", f
   T.ok(CTD.state.farps["FARP Pinto"], "a marked FARP with no pad yet still spawns")
 end)
 
+T.test("a removed FARP's tent that DCS still lists is not adopted as an editor FARP", function()
+  local w = T.fresh()
+  CTD.world.hostingSaveCopy = true
+  CTD.state.farps["FARP OUTLAW"] = { name = "FARP OUTLAW", label = "FARP OUTLAW", x = 60000, y = 5000, built = true, crates = 0 }
+  -- The destroy has not taken effect yet, as in dcs.log on 2026-12-04.
+  w.statics["FARP OUTLAW Tent"] = { alive = true, typeName = "FARP Tent", side = "blue", point = { x = 60000, y = 4930 } }
+  w.dcs.objectExists = function(name) return w.statics[name] ~= nil and w.statics[name].alive end
+  w.dcs.destroyNamed = function() end
+  T.eq(CTD.logistics.dropDeletedFarps()[1], "FARP OUTLAW")
+  CTD.logistics.discoverEditorPads()
+  T.eq(CTD.state.farps["FARP OUTLAW Tent"], nil)
+  T.eq(next(CTD.state.farps), nil)
+end)
+
+T.test("an editor FARP whose pad or tent is gone leaves the save with its label and Humvee", function()
+  local w = T.fresh()
+  CTD.world.hostingSaveCopy = true
+  CTD.state.farps["FARP OUTLAW Tent"] = { name = "FARP OUTLAW Tent", label = "FARP OUTLAW", x = 60000, y = 4930, editor = true, crates = 0 }
+  CTD.state.farps["static1-9"] = { name = "static1-9", label = "FARP MUSTANG", x = 50000, y = 9510, editor = true, crates = 4 }
+  CTD.state.farps["static1-5"] = { name = "static1-5", label = "FARP GHOST", x = 70000, y = 0, editor = true, crates = 4 }
+  CTD.state.farps["LC Bassel"] = { name = "LC Bassel", x = 0, y = 0, editor = true, lc = true, crates = -1 }
+  w.statics["static1-9"] = { alive = true, typeName = "FARP Tent", side = "blue", point = { x = 50000, y = 9510 } }
+  w.airbasePads["static1-5"] = { name = "static1-5", point = { x = 70000, y = 0 }, side = "blue" }
+  local destroyed = {}
+  w.dcs.objectExists = function(name) return w.statics[name] ~= nil and w.statics[name].alive end
+  w.dcs.destroyNamed = function(name) destroyed[name] = true end
+  w.drawings["farp-stock-FARP OUTLAW Tent"] = { text = "FARP OUTLAW" }
+  local removed = CTD.logistics.dropGhostEditorFarps()
+  T.eq(#removed, 1)
+  T.eq(removed[1], "FARP OUTLAW Tent")
+  T.eq(CTD.state.farps["FARP OUTLAW Tent"], nil)
+  T.eq(destroyed["FARP OUTLAW Tent Humvee"], true, "its service Humvee goes")
+  T.eq(w.drawings["farp-stock-FARP OUTLAW Tent"], nil, "its map label goes")
+  T.ok(CTD.state.farps["static1-9"], "an editor FARP whose tent stands stays")
+  T.ok(CTD.state.farps["static1-5"], "an editor FARP whose pad is only in the airbase list stays")
+  T.ok(CTD.state.farps["LC Bassel"], "a logistics center stays")
+
+  CTD.world.hostingSaveCopy = false
+  CTD.state.farps["FARP OUTLAW Tent"] = { name = "FARP OUTLAW Tent", x = 60000, y = 4930, editor = true }
+  T.eq(#CTD.logistics.dropGhostEditorFarps(), 0, "td_syria_start.miz is left alone")
+end)
+
 T.test("td_syria_start.miz never retires a FARP for a missing pad", function()
   local w = T.fresh()
   CTD.world.hostingSaveCopy = false

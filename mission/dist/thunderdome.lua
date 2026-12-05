@@ -2407,15 +2407,16 @@ end
 
 -- A pad or tent with no CTD_FARP_ zone still holds crate stock. It is already in the mission, so it is not rebuilt.
 function logistics.discoverEditorPads()
+  local removed = logistics.removedPieces or {}
   for i, pad in ipairs(logistics.editorPads()) do
-    if not (CTD.state.retiredPads or {})[pad.name] and logistics.tentNear(pad, 100) then
+    if not (CTD.state.retiredPads or {})[pad.name] and not removed[pad.name] and logistics.tentNear(pad, 100) then
       registerEditorSite(pad.name, pad, i)
     end
   end
   if not CTD.dcs.staticObjects then return end
   local tents = {}
   for _, static in ipairs(CTD.dcs.staticObjects()) do
-    if logistics.isTent(static) then tents[#tents + 1] = static end
+    if logistics.isTent(static) and not removed[static.name or ""] then tents[#tents + 1] = static end
   end
   table.sort(tents, function(a, b) return (a.name or "") < (b.name or "") end)
   for _, tent in ipairs(tents) do
@@ -2956,6 +2957,39 @@ function logistics.dropDeletedFarps()
     end
   end
   table.sort(removed)
+  logistics.removedPieces = logistics.removedPieces or {}
+  for _, name in ipairs(removed) do
+    CTD.state.farps[name] = nil
+    if CTD.state.padStock then CTD.state.padStock[name] = nil end
+    for pieceName in pairs(logistics.pieceNames(name)) do
+      -- The static list can still hold a destroyed tent this session (FARP OUTLAW Tent, 2026-12-04).
+      logistics.removedPieces[pieceName] = true
+      if pieceName ~= name and CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
+    end
+    if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("farp-stock-" .. name) end
+    util.log("%s was removed in the Mission Editor, so it is no longer a FARP", name)
+  end
+  return removed
+end
+
+-- An editor FARP is registered under its pad or tent. When that object is gone and no pad or tent
+-- stands at the site, the record is a ghost: it keeps a map label and respawns "<name> Humvee" each
+-- launch. A removed FARP's tent was registered that way once (FARP OUTLAW Tent, 2026-12-04).
+function logistics.dropGhostEditorFarps()
+  if not (CTD.world and CTD.world.hostingSaveCopy) or not CTD.dcs.objectExists then return {} end
+  local exists = CTD.dcs.padExists or CTD.dcs.objectExists
+  local removed = {}
+  for name, farp in pairs(CTD.state.farps) do
+    if type(farp) == "table" and farp.editor and not farp.lc and farp.x and farp.y
+      and not CTD.dcs.objectExists(name) and not exists(name) and not logistics.tentNear(farp, 100) then
+      local padNear = false
+      for _, pad in ipairs(logistics.livePads()) do
+        if util.distance(pad, farp) <= 200 then padNear = true break end
+      end
+      if not padNear then removed[#removed + 1] = name end
+    end
+  end
+  table.sort(removed)
   for _, name in ipairs(removed) do
     CTD.state.farps[name] = nil
     if CTD.state.padStock then CTD.state.padStock[name] = nil end
@@ -2963,7 +2997,7 @@ function logistics.dropDeletedFarps()
       if pieceName ~= name and CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
     end
     if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("farp-stock-" .. name) end
-    util.log("%s was removed in the Mission Editor, so it is no longer a FARP", name)
+    util.log("%s has no pad or tent left, so it is no longer a FARP", name)
   end
   return removed
 end
@@ -3626,6 +3660,7 @@ function logistics.start()
   logistics.dropDeletedFarps()
   logistics.dropStackedFarps()
   logistics.discoverEditorPads()
+  logistics.dropGhostEditorFarps()
   logistics.dropOrphanHumvees()
   logistics.releaseRetiredPads()
   logistics.retireOrphanPads()
