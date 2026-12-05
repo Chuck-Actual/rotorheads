@@ -3550,6 +3550,26 @@ local function barePad(pad)
   return logistics.airfieldNear(pad, fcfg().lcAirfieldRadius) == nil
 end
 
+-- A service Humvee whose tent is already gone. Decommission of an editor FARP used to leave that M1025.
+function logistics.dropOrphanHumvees()
+  if not CTD.dcs.groundUnitsInRadius then return {} end
+  local removed = {}
+  for _, unit in ipairs(CTD.dcs.groundUnitsInRadius("blue") or {}) do
+    local pos = unit.pos or unit
+    if unit.name and logistics.isServiceHumvee(unit) and not logistics.tentNear(pos, 150) then
+      removed[#removed + 1] = unit.name
+      local saved = CTD.state.world
+      forgetPiece(saved, unit.name)
+      logistics.retirePadName(unit.name)
+      if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(unit.name) end
+      if CTD.dcs.destroyUnit then CTD.dcs.destroyUnit(unit.name) end
+    end
+  end
+  table.sort(removed)
+  if #removed > 0 and CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
+  return removed
+end
+
 function logistics.dropBarePads()
   local dropped = {}
   for _, static in ipairs(logistics.livePads()) do
@@ -3588,6 +3608,7 @@ function logistics.start()
   logistics.dropDeletedFarps()
   logistics.dropStackedFarps()
   logistics.discoverEditorPads()
+  logistics.dropOrphanHumvees()
   logistics.releaseRetiredPads()
   logistics.retireOrphanPads()
   logistics.assignFarpNames()
