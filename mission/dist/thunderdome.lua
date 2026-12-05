@@ -363,8 +363,7 @@ CTD.config = {
     blockAirfield = 2500,
   },
 
-  -- Player blue outposts. The logistics center is the anchor and is not one of the five.
-  -- Each tent owns an axis-aligned square. The edge is 4 statute miles from the tent.
+  -- Player blue outposts. The line starts at the first tent, 4 statute miles outside the outer tents.
   blueOutpost = {
     mile = 1609.344,
     edgeMiles = 4,
@@ -1327,17 +1326,40 @@ function dcs.drawLabel(id, side, point, text, fontSize, _markId, color)
   return textId
 end
 
-function dcs.drawCircle(id, side, point, radius, lineColor, fillColor, text)
+function dcs.drawCircle(id, side, point, radius, lineColor, fillColor, text, lineType)
   dcs.removeDrawing(id)
   local sideId = SIDE_IDS[side] or -1
   local circleId, textId = dcs.nextDrawId, dcs.nextDrawId + 1
   dcs.nextDrawId = dcs.nextDrawId + 2
-  trigger.action.circleToAll(sideId, circleId, vec3(point), radius, lineColor, fillColor, 1, true, "")
+  -- lineType 1 is solid. 2 is dashed (Hoggit DCS_func_lineToAll line types, same enumerator).
+  trigger.action.circleToAll(sideId, circleId, vec3(point), radius, lineColor, fillColor, lineType or 1, true, "")
   local ids = { circleId }
   if text then
     local labelPoint = { x = util.toVec2(point).x + radius * 0.7, y = util.toVec2(point).y }
     trigger.action.textToAll(sideId, textId, vec3(labelPoint), { 1, 1, 1, 1 }, { 0, 0, 0, 0.4 }, 12, true, text)
     table.insert(ids, textId)
+  end
+  dcs.drawIds[id] = ids
+end
+
+-- Closed or open chain. Hoggit DCS_func_lineToAll: one mark per segment, lineType 2 dashed.
+function dcs.drawPolyline(id, side, points, color, closed)
+  dcs.removeDrawing(id)
+  if not points or #points < 2 or not trigger.action.lineToAll then return end
+  local sideId = SIDE_IDS[side] or -1
+  local ids = {}
+  local n = #points
+  local count = closed and n or (n - 1)
+  for i = 1, count do
+    local a = points[i]
+    local b = points[(i % n) + 1]
+    local dx, dy = b.x - a.x, b.y - a.y
+    if dx * dx + dy * dy > 0.25 then
+      local lineId = dcs.nextDrawId
+      dcs.nextDrawId = dcs.nextDrawId + 1
+      trigger.action.lineToAll(sideId, lineId, vec3(a), vec3(b), color, 2, true, "")
+      ids[#ids + 1] = lineId
+    end
   end
   dcs.drawIds[id] = ids
 end
@@ -3387,30 +3409,25 @@ function logistics.blueZones()
     end
   end
   local edge = logistics.blueOutpostEdge()
-  for _, hub in ipairs(logistics.logisticsCenters()) do
-    table.insert(zones, { name = hub.name, point = { x = hub.x, y = hub.y }, radius = edge, edge = edge, square = true })
-  end
-  for name, bo in pairs(CTD.state.blueOutposts) do
-    table.insert(zones, { name = name, point = { x = bo.x, y = bo.y }, radius = edge, edge = edge, square = true })
+  for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    table.insert(zones, { name = name, point = { x = bo.x, y = bo.y }, radius = edge, outpost = true })
   end
   return zones
 end
 
 function logistics.inBlueZone(point)
   for _, z in ipairs(logistics.blueZones()) do
-    if z.square then
-      if logistics.pointInBlueSquare(point, z.point, z.edge or z.radius) then return true end
-    elseif util.distance(z.point, point) <= z.radius then
-      return true
-    end
+    if not z.outpost and util.distance(z.point, point) <= z.radius then return true end
   end
-  return false
+  return logistics.insideBlueWeb(point)
 end
 
 -- Player blue outposts --------------------------------------------------------
--- The logistics center is the anchor. It is not one of the five outposts.
--- Each tent owns an axis-aligned square whose edge is 4 statute miles from the tent.
--- The blue area is every hub square plus every outpost square.
+-- The line does not exist until the first tent. That tent gets a circle of radius
+-- 4 statute miles. Each later tent has to sit inside the line. The line is one
+-- outline, 4 miles outside the outer tents: an arc around each outer tent and a
+-- straight run 4 miles out from the edge between them. A tent in the middle does
+-- not move the line. The logistics center is not part of the shape.
 
 function logistics.blueOutpostEdge()
   local cfg = CTD.config.blueOutpost or {}
@@ -3443,84 +3460,125 @@ function logistics.isBlueOutpostName(name)
   return type(name) == "string" and name:sub(1, #"Blue Outpost ") == "Blue Outpost "
 end
 
--- Inclusive. A point on the edge is inside the square. The corner is inside too,
--- which a circle of this radius would miss.
-function logistics.pointInBlueSquare(point, center, edge)
-  local p, c = util.toVec2(point), util.toVec2(center)
-  local slack = 0.05
-  return math.abs(p.x - c.x) <= edge + slack and math.abs(p.y - c.y) <= edge + slack
-end
-
-function logistics.blueSquares(exceptName)
-  local squares = {}
-  for _, hub in ipairs(logistics.logisticsCenters()) do
-    squares[#squares + 1] = { kind = "hub", name = hub.name, x = hub.x, y = hub.y }
-  end
+function logistics.blueOutpostPoints(exceptName)
+  local list = {}
   for name, bo in pairs(CTD.state.blueOutposts or {}) do
-    if name ~= exceptName then
-      squares[#squares + 1] = { kind = "outpost", name = name, x = bo.x, y = bo.y }
+    if name ~= exceptName and bo.x and bo.y then
+      list[#list + 1] = { x = bo.x, y = bo.y, name = name }
     end
   end
-  return squares
+  return list
 end
 
-function logistics.squareCovers(squares, point, edge)
-  for i = 1, #squares do
-    if logistics.pointInBlueSquare(point, squares[i], edge) then return true end
+local function cross(o, a, b)
+  return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+end
+
+-- Counter-clockwise hull. A point on an edge is left off, so a tent between two others does not add a corner.
+function logistics.blueOutpostHull(points)
+  if #points <= 1 then return points end
+  local pts = {}
+  for i = 1, #points do pts[i] = { x = points[i].x, y = points[i].y, name = points[i].name } end
+  table.sort(pts, function(a, b)
+    if a.x == b.x then return a.y < b.y end
+    return a.x < b.x
+  end)
+  local function build(from, to, step)
+    local h = {}
+    for i = from, to, step do
+      while #h >= 2 and cross(h[#h - 1], h[#h], pts[i]) <= 0 do h[#h] = nil end
+      h[#h + 1] = pts[i]
+    end
+    return h
   end
-  return false
+  local lower = build(1, #pts, 1)
+  local upper = build(#pts, 1, -1)
+  lower[#lower] = nil
+  upper[#upper] = nil
+  for i = 1, #upper do lower[#lower + 1] = upper[i] end
+  if #lower == 0 then return { pts[1] } end
+  return lower
 end
 
--- Outposts whose squares touch this point, counting a merge when the point sits in more than one area.
--- Nil means the point is outside every square.
-function logistics.blueOutpostAreaCount(point)
+local function distanceToSegment(p, a, b)
+  local dx, dy = b.x - a.x, b.y - a.y
+  local len2 = dx * dx + dy * dy
+  if len2 <= 0 then return util.distance(p, a) end
+  local t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
+  if t < 0 then t = 0 elseif t > 1 then t = 1 end
+  local ex = p.x - (a.x + t * dx)
+  local ey = p.y - (a.y + t * dy)
+  return math.sqrt(ex * ex + ey * ey)
+end
+
+local function pointInConvex(point, hull)
+  local slack = 0.05
+  for i = 1, #hull do
+    local a = hull[i]
+    local b = hull[(i % #hull) + 1]
+    if cross(a, b, point) < -slack then return false end
+  end
+  return true
+end
+
+-- Inclusive. A point on the outline is inside. Slack covers a 4 mile placement that float leaves a hair short.
+function logistics.insideBlueWeb(point, points)
+  if not point or point.x == nil then return false end
+  points = points or logistics.blueOutpostPoints()
   local edge = logistics.blueOutpostEdge()
-  local squares = logistics.blueSquares()
-  local n = #squares
-  if n == 0 then return nil end
-  local parent = {}
-  for i = 1, n do parent[i] = i end
-  local function find(i)
-    local p = i
-    while parent[p] ~= p do p = parent[p] end
-    local cursor = i
-    while parent[cursor] ~= p do
-      local nextCursor = parent[cursor]
-      parent[cursor] = p
-      cursor = nextCursor
-    end
-    return p
+  local hull = logistics.blueOutpostHull(points)
+  if #hull == 0 then return false end
+  local limit = edge + 0.05
+  if #hull == 1 then return util.distance(point, hull[1]) <= limit end
+  if #hull == 2 then return distanceToSegment(point, hull[1], hull[2]) <= limit end
+  if pointInConvex(point, hull) then return true end
+  local best = math.huge
+  for i = 1, #hull do
+    local d = distanceToSegment(point, hull[i], hull[(i % #hull) + 1])
+    if d < best then best = d end
   end
-  local function union(a, b)
-    local pa, pb = find(a), find(b)
-    if pa ~= pb then parent[pa] = pb end
+  return best <= limit
+end
+
+-- Samples of the outline. Arcs are every 10 degrees around an outer tent. The gap between arcs is the straight side.
+function logistics.blueOutpostOutline(points, edge)
+  local hull = logistics.blueOutpostHull(points)
+  if #hull < 2 then return hull end
+  edge = edge or logistics.blueOutpostEdge()
+  local n = #hull
+  local function wrap(i)
+    return ((i - 1) % n) + 1
   end
+  local function outward(a, b)
+    local dx, dy = b.x - a.x, b.y - a.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 1e-6 then return { x = 1, y = 0 } end
+    return { x = dy / len, y = -dx / len }
+  end
+  local outline = {}
+  local step = math.pi / 18
   for i = 1, n do
-    for j = i + 1, n do
-      if logistics.pointInBlueSquare(squares[i], squares[j], edge) then union(i, j) end
+    local cur = hull[i]
+    local nIn = outward(hull[wrap(i - 1)], cur)
+    local nOut = outward(cur, hull[wrap(i + 1)])
+    local a0 = math.atan2(nIn.y, nIn.x)
+    local sweep = math.atan2(nOut.y, nOut.x) - a0
+    while sweep <= 1e-9 do sweep = sweep + math.pi * 2 end
+    if sweep > math.pi + 1e-4 then sweep = sweep - math.pi * 2 end
+    local steps = math.max(1, math.ceil(math.abs(sweep) / step))
+    for s = 0, steps do
+      local a = a0 + sweep * (s / steps)
+      outline[#outline + 1] = { x = cur.x + edge * math.cos(a), y = cur.y + edge * math.sin(a) }
     end
   end
-  local seen, count, inside = {}, 0, false
-  for i = 1, n do
-    if logistics.pointInBlueSquare(point, squares[i], edge) then
-      inside = true
-      local root = find(i)
-      if not seen[root] then
-        seen[root] = true
-        for j = 1, n do
-          if squares[j].kind == "outpost" and find(j) == root then count = count + 1 end
-        end
-      end
-    end
-  end
-  if not inside then return nil end
-  return count
+  return outline
 end
 
 function logistics.validateBlueOutpost(point)
-  local edge, mile, maxCount = logistics.blueOutpostEdge()
+  local _, mile, maxCount = logistics.blueOutpostEdge()
   local reasons = logistics.blueOutpostReasons()
-  if not logistics.squareCovers(logistics.blueSquares(), point, edge) then
+  local existing = logistics.blueOutpostPoints()
+  if #existing > 0 and not logistics.insideBlueWeb(point, existing) then
     return false, reasons.outside
   end
   -- A few centimeters of slack keeps a point that is 1 mile out from failing on float error.
@@ -3533,8 +3591,7 @@ function logistics.validateBlueOutpost(point)
   for _, bo in pairs(CTD.state.blueOutposts or {}) do
     if nearerThanMile(bo) then return false, reasons.close end
   end
-  local count = logistics.blueOutpostAreaCount(point)
-  if count and count >= maxCount then return false, reasons.limit end
+  if #existing >= maxCount then return false, reasons.limit end
   return true
 end
 
@@ -3547,19 +3604,29 @@ end
 local BLUE_LINE = { 0, 0.4, 1, 1 }
 local BLUE_FILL = { 0, 0.4, 1, 0.08 }
 
+local BLUE_LINE_ID = "blueoutpost-line"
+
 function logistics.drawBlueLines()
-  if not CTD.dcs.drawRect then return end
+  if CTD.dcs.removeDrawing then
+    CTD.dcs.removeDrawing(BLUE_LINE_ID)
+    for _, hub in ipairs(logistics.logisticsCenters()) do
+      CTD.dcs.removeDrawing("blueoutpost-hub-" .. hub.name)
+    end
+    for name in pairs(CTD.state.blueOutposts or {}) do
+      CTD.dcs.removeDrawing("blueoutpost-" .. name)
+    end
+  end
+  local points = logistics.blueOutpostPoints()
+  if #points == 0 then return end
   local edge = logistics.blueOutpostEdge()
-  local function square(id, point, text)
-    local corner = { x = point.x - edge, y = point.y - edge }
-    local opposite = { x = point.x + edge, y = point.y + edge }
-    CTD.dcs.drawRect(id, "blue", corner, opposite, BLUE_LINE, BLUE_FILL, text)
+  if #points == 1 then
+    if CTD.dcs.drawCircle then
+      CTD.dcs.drawCircle(BLUE_LINE_ID, "blue", points[1], edge, BLUE_LINE, BLUE_FILL, nil, 2)
+    end
+    return
   end
-  for _, hub in ipairs(logistics.logisticsCenters()) do
-    square("blueoutpost-hub-" .. hub.name, hub, logistics.displayName(hub))
-  end
-  for name, bo in pairs(CTD.state.blueOutposts or {}) do
-    square("blueoutpost-" .. name, bo, name)
+  if CTD.dcs.drawPolyline then
+    CTD.dcs.drawPolyline(BLUE_LINE_ID, "blue", logistics.blueOutpostOutline(points, edge), BLUE_LINE, true)
   end
 end
 
@@ -3613,20 +3680,15 @@ end
 function logistics.canPackBlueOutpost(name)
   local bo = CTD.state.blueOutposts and CTD.state.blueOutposts[name]
   if not bo then return false, "No blue outpost here." end
-  local edge = logistics.blueOutpostEdge()
-  local squares = logistics.blueSquares(name)
-  for otherName, other in pairs(CTD.state.blueOutposts) do
-    if otherName ~= name then
-      -- A tent is always inside its own square. It has to sit in the hub or in another tent's square.
-      local covered = false
-      for i = 1, #squares do
-        local sq = squares[i]
-        if sq.name ~= otherName and logistics.pointInBlueSquare(other, sq, edge) then
-          covered = true
-          break
-        end
-      end
-      if not covered then return false, logistics.blueOutpostReasons().pack end
+  local remaining = logistics.blueOutpostPoints(name)
+  if #remaining <= 1 then return true end
+  for i = 1, #remaining do
+    local cover = {}
+    for j = 1, #remaining do
+      if j ~= i then cover[#cover + 1] = remaining[j] end
+    end
+    if not logistics.insideBlueWeb(remaining[i], cover) then
+      return false, logistics.blueOutpostReasons().pack
     end
   end
   return true

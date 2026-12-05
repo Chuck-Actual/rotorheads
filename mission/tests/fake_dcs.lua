@@ -173,8 +173,14 @@ function fake.new()
   function dcs.smoke(point, color) table.insert(w.smokes, { point = point, color = color }) end
   function dcs.bigSmoke(point) table.insert(w.smokes, { point = point, color = "black" }) end
   function dcs.illumination(point) table.insert(w.illuminations, point) end
-  function dcs.drawCircle(id, side, point, radius, line, fill, text)
-    w.drawings[id] = { side = side, point = point, radius = radius, line = line, fill = fill, text = text }
+  function dcs.drawCircle(id, side, point, radius, line, fill, text, lineType)
+    w.drawings[id] = {
+      side = side, kind = "circle", point = point, radius = radius,
+      line = line, fill = fill, text = text, lineType = lineType or 1,
+    }
+  end
+  function dcs.drawPolyline(id, side, points, color, closed)
+    w.drawings[id] = { side = side, kind = "polyline", points = points, color = color, closed = closed, lineType = 2 }
   end
   function dcs.drawRect(id, side, corner, opposite, line, fill, text)
     local point = { x = (corner.x + opposite.x) / 2, y = (corner.y + opposite.y) / 2 }

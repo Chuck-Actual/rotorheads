@@ -648,17 +648,40 @@ function dcs.drawLabel(id, side, point, text, fontSize, _markId, color)
   return textId
 end
 
-function dcs.drawCircle(id, side, point, radius, lineColor, fillColor, text)
+function dcs.drawCircle(id, side, point, radius, lineColor, fillColor, text, lineType)
   dcs.removeDrawing(id)
   local sideId = SIDE_IDS[side] or -1
   local circleId, textId = dcs.nextDrawId, dcs.nextDrawId + 1
   dcs.nextDrawId = dcs.nextDrawId + 2
-  trigger.action.circleToAll(sideId, circleId, vec3(point), radius, lineColor, fillColor, 1, true, "")
+  -- lineType 1 is solid. 2 is dashed (Hoggit DCS_func_lineToAll line types, same enumerator).
+  trigger.action.circleToAll(sideId, circleId, vec3(point), radius, lineColor, fillColor, lineType or 1, true, "")
   local ids = { circleId }
   if text then
     local labelPoint = { x = util.toVec2(point).x + radius * 0.7, y = util.toVec2(point).y }
     trigger.action.textToAll(sideId, textId, vec3(labelPoint), { 1, 1, 1, 1 }, { 0, 0, 0, 0.4 }, 12, true, text)
     table.insert(ids, textId)
+  end
+  dcs.drawIds[id] = ids
+end
+
+-- Closed or open chain. Hoggit DCS_func_lineToAll: one mark per segment, lineType 2 dashed.
+function dcs.drawPolyline(id, side, points, color, closed)
+  dcs.removeDrawing(id)
+  if not points or #points < 2 or not trigger.action.lineToAll then return end
+  local sideId = SIDE_IDS[side] or -1
+  local ids = {}
+  local n = #points
+  local count = closed and n or (n - 1)
+  for i = 1, count do
+    local a = points[i]
+    local b = points[(i % n) + 1]
+    local dx, dy = b.x - a.x, b.y - a.y
+    if dx * dx + dy * dy > 0.25 then
+      local lineId = dcs.nextDrawId
+      dcs.nextDrawId = dcs.nextDrawId + 1
+      trigger.action.lineToAll(sideId, lineId, vec3(a), vec3(b), color, 2, true, "")
+      ids[#ids + 1] = lineId
+    end
   end
   dcs.drawIds[id] = ids
 end

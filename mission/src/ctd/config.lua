@@ -153,8 +153,7 @@ CTD.config = {
     blockAirfield = 2500,
   },
 
-  -- Player blue outposts. The logistics center is the anchor and is not one of the five.
-  -- Each tent owns an axis-aligned square. The edge is 4 statute miles from the tent.
+  -- Player blue outposts. The line starts at the first tent, 4 statute miles outside the outer tents.
   blueOutpost = {
     mile = 1609.344,
     edgeMiles = 4,

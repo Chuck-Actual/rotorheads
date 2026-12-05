@@ -12,33 +12,30 @@ local function reasons()
   return CTD.logistics.blueOutpostReasons()
 end
 
-T.test("the blue line is the square, and the corner is inside it", function()
+T.test("the first outpost draws a dashed 4 mile circle and the hub draws nothing", function()
   local w = hub()
   local edge, mile = edgeMile()
   T.eq(edge, 6437.376)
-  T.eq(edge * 2, 12874.752)
-  local corner = { x = edge, y = edge }
-  T.ok(CTD.util.distance({ x = 0, y = 0 }, corner) > edge, "a circle of the half-edge misses the corner")
-  local name = CTD.logistics.buildBlueOutpost(corner, "Viper")
+  T.eq(edge, mile * 4)
+  local name = CTD.logistics.buildBlueOutpost({ x = 10000, y = 0 }, "Viper")
   T.eq(name, "Blue Outpost 01")
-  T.ok(CTD.logistics.inBlueZone(corner))
-  local drawing = w.drawings["blueoutpost-" .. name]
-  T.eq(drawing.kind, "rect")
-  T.eq(drawing.edge, edge)
-  T.eq(drawing.text, name)
-  T.eq(drawing.radius, nil)
-  T.eq(w.drawings["blueoutpost-hub-LC Bassel"].kind, "rect")
-  T.eq(w.drawings["blueoutpost-hub-LC Bassel"].edge, edge)
+  local drawing = w.drawings["blueoutpost-line"]
+  T.eq(drawing.kind, "circle")
+  T.eq(drawing.radius, edge)
+  T.eq(drawing.lineType, 2)
+  T.eq(drawing.point.x, 10000)
+  T.eq(w.drawings["blueoutpost-hub-LC Bassel"], nil)
   T.eq(w.outpostsSpawned[1], name)
-  T.eq(CTD.state.blueOutposts[name].radius, nil)
-  local onEdge = CTD.logistics.buildBlueOutpost({ x = -edge, y = 0 }, "Viper")
+  T.ok(CTD.logistics.inBlueZone({ x = 10000 + edge, y = 0 }))
+  local corner = { x = 10000 + edge, y = edge }
+  T.ok(CTD.util.distance({ x = 10000, y = 0 }, corner) > edge)
+  T.ok(not CTD.logistics.inBlueZone(corner))
+  local onEdge = CTD.logistics.buildBlueOutpost({ x = 10000 + edge, y = 0 }, "Viper")
   T.eq(onEdge, "Blue Outpost 02")
-  local outsidePoint = { x = 0, y = -(edge + 10) }
-  local outside, why = CTD.logistics.buildBlueOutpost(outsidePoint, "Viper")
+  local outside, why = CTD.logistics.buildBlueOutpost({ x = 10000, y = -(edge + 20) }, "Viper")
   T.eq(outside, nil)
   T.eq(why, reasons().outside)
-  T.ok(not CTD.logistics.inBlueZone(outsidePoint))
-  T.ok(mile > 0)
+  T.ok(not CTD.logistics.inBlueZone({ x = 10000, y = -(edge + 20) }))
 end)
 
 T.test("a new outpost has to be at least 1 mile from the hub and from other outposts", function()
@@ -56,52 +53,104 @@ T.test("a new outpost has to be at least 1 mile from the hub and from other outp
   T.eq(nextName, "Blue Outpost 02")
 end)
 
-T.test("the sixth outpost in one area is refused and another hub can start its own line", function()
+T.test("the sixth outpost inside the line is refused and a far tent cannot start a second line", function()
   hub()
   local _, mile = edgeMile()
   local spots = {
-    { x = mile, y = 0 },
-    { x = mile * 2, y = 0 },
-    { x = mile * 3, y = 0 },
-    { x = 0, y = mile },
-    { x = 0, y = mile * 2 },
+    { x = 5000, y = 0 },
+    { x = 5000 + mile, y = 0 },
+    { x = 5000 + mile * 2, y = 0 },
+    { x = 5000 + mile, y = mile },
+    { x = 5000 + mile, y = -mile },
   }
   for i, spot in ipairs(spots) do
-    T.eq(CTD.logistics.buildBlueOutpost(spot, "Viper"), string.format("Blue Outpost %02d", i))
+    local name, why = CTD.logistics.buildBlueOutpost(spot, "Viper")
+    T.eq(name, string.format("Blue Outpost %02d", i), why)
   end
-  local sixth, why = CTD.logistics.buildBlueOutpost({ x = mile, y = mile * 2 }, "Viper")
+  local sixth, why = CTD.logistics.buildBlueOutpost({ x = 5000 + mile * 2, y = mile }, "Viper")
   T.eq(sixth, nil)
   T.eq(why, reasons().limit)
   T.eq(CTD.util.count(CTD.state.blueOutposts), 5)
   CTD.logistics.register("LC Aleppo", { x = 80000, y = 0 }, { lc = true, airbase = "Aleppo" })
-  local other = CTD.logistics.buildBlueOutpost({ x = 80000 + mile, y = 0 }, "Viper")
-  T.eq(other, "Blue Outpost 06")
+  local other, otherWhy = CTD.logistics.buildBlueOutpost({ x = 80000 + mile, y = 0 }, "Viper")
+  T.eq(other, nil)
+  T.eq(otherWhy, reasons().outside)
 end)
 
-T.test("a point that would join two full areas is refused", function()
+T.test("two outposts share one outline 4 miles outside the pair", function()
+  local w = hub()
+  local edge, mile = edgeMile()
+  local a = CTD.logistics.buildBlueOutpost({ x = 8000, y = 0 }, "Viper")
+  local b = CTD.logistics.buildBlueOutpost({ x = 8000 + mile * 3, y = 0 }, "Viper")
+  T.eq(a, "Blue Outpost 01")
+  T.eq(b, "Blue Outpost 02")
+  local mid = { x = 8000 + mile * 1.5, y = edge }
+  T.ok(CTD.logistics.inBlueZone(mid), "the straight side is 4 miles out")
+  T.ok(not CTD.logistics.inBlueZone({ x = mid.x, y = edge + 20 }))
+  T.ok(CTD.logistics.inBlueZone({ x = 8000 + mile * 3 + edge, y = 0 }))
+  T.ok(not CTD.logistics.inBlueZone({ x = 8000 + mile * 3 + edge + 20, y = 0 }))
+  local outline = CTD.logistics.blueOutpostOutline(CTD.logistics.blueOutpostPoints(), edge)
+  local maxX, maxY = outline[1].x, outline[1].y
+  for i = 2, #outline do
+    if outline[i].x > maxX then maxX = outline[i].x end
+    if outline[i].y > maxY then maxY = outline[i].y end
+  end
+  T.ok(math.abs(maxX - (8000 + mile * 3 + edge)) < 30, "the east cap is 4 miles past the right tent")
+  T.ok(math.abs(maxY - edge) < 30, "the straight side is 4 miles north of both tents")
+  local drawing = w.drawings["blueoutpost-line"]
+  T.eq(drawing.kind, "polyline")
+  T.eq(drawing.lineType, 2)
+  T.eq(drawing.closed, true)
+  T.ok(#drawing.points >= 8)
+  T.eq(w.drawings["blueoutpost-hub-LC Bassel"], nil)
+end)
+
+T.test("three outer tents get a rounded outline 4 miles past each one", function()
   hub()
-  CTD.logistics.register("LC East", { x = 10000, y = 0 }, { lc = true })
-  local _, mile = edgeMile()
-  local west = { { x = mile, y = 0 }, { x = mile, y = 1700 }, { x = mile, y = -1700 } }
-  local east = { { x = 8200, y = 0 }, { x = 8200, y = 1700 }, { x = 8200, y = -1700 } }
-  for _, spot in ipairs(west) do T.ok(CTD.logistics.buildBlueOutpost(spot, "Viper")) end
-  for _, spot in ipairs(east) do T.ok(CTD.logistics.buildBlueOutpost(spot, "Viper")) end
-  local still = CTD.logistics.buildBlueOutpost({ x = 1700, y = 4000 }, "Viper")
-  T.ok(still)
-  local merged, why = CTD.logistics.buildBlueOutpost({ x = 5000, y = 0 }, "Viper")
-  T.eq(merged, nil)
-  T.eq(why, reasons().limit)
+  local edge, mile = edgeMile()
+  CTD.state.blueOutposts["Blue Outpost 01"] = { x = 20000, y = 0 }
+  CTD.state.blueOutposts["Blue Outpost 02"] = { x = 20000 + mile * 3, y = 0 }
+  CTD.state.blueOutposts["Blue Outpost 03"] = { x = 20000 + mile * 1.5, y = mile * 2 }
+  T.eq(#CTD.logistics.blueOutpostHull(CTD.logistics.blueOutpostPoints()), 3)
+  local north = { x = 20000 + mile * 1.5, y = mile * 2 + edge }
+  T.ok(CTD.logistics.insideBlueWeb(north))
+  T.ok(not CTD.logistics.insideBlueWeb({ x = north.x, y = north.y + 20 }))
+  local west = { x = 20000 - edge, y = 0 }
+  T.ok(CTD.logistics.insideBlueWeb(west))
+  T.ok(not CTD.logistics.insideBlueWeb({ x = west.x - 20, y = 0 }))
+  local inside = { x = 20000 + mile * 1.5, y = mile }
+  T.ok(CTD.logistics.insideBlueWeb(inside))
+  local outline = CTD.logistics.blueOutpostOutline(CTD.logistics.blueOutpostPoints(), edge)
+  local maxY = outline[1].y
+  for i = 2, #outline do if outline[i].y > maxY then maxY = outline[i].y end end
+  T.ok(math.abs(maxY - (mile * 2 + edge)) < 30, "the north arc reaches 4 miles past the top tent")
+end)
+
+T.test("a tent between two others does not push the line", function()
+  hub()
+  local edge, mile = edgeMile()
+  CTD.logistics.buildBlueOutpost({ x = 20000, y = 0 }, "Viper")
+  CTD.logistics.buildBlueOutpost({ x = 20000 + mile * 3, y = 0 }, "Viper")
+  local before = { x = 20000 + mile * 1.5, y = edge }
+  T.ok(CTD.logistics.inBlueZone(before))
+  T.ok(not CTD.logistics.inBlueZone({ x = before.x, y = edge + 30 }))
+  local middle = CTD.logistics.buildBlueOutpost({ x = 20000 + mile * 1.5, y = 0 }, "Viper")
+  T.eq(middle, "Blue Outpost 03")
+  T.eq(#CTD.logistics.blueOutpostHull(CTD.logistics.blueOutpostPoints()), 2)
+  T.ok(CTD.logistics.inBlueZone(before))
+  T.ok(not CTD.logistics.inBlueZone({ x = before.x, y = edge + 30 }))
 end)
 
 T.test("the rear tent packs into 1 crate and the tent holding the line does not", function()
   local w = hub()
   dofile("src/ctd/ctld.lua")
   local edge = edgeMile()
-  local inner = CTD.logistics.buildBlueOutpost({ x = 6000, y = 0 }, "Viper")
-  local rear = CTD.logistics.buildBlueOutpost({ x = 6000 + edge, y = 0 }, "Viper")
-  T.eq(inner, "Blue Outpost 01")
-  T.eq(rear, "Blue Outpost 02")
-  T.ok(6000 + edge > edge, "the rear tent is outside the hub square")
+  local anchor = CTD.logistics.buildBlueOutpost({ x = 20000, y = 0 }, "Viper")
+  local inner = CTD.logistics.buildBlueOutpost({ x = 20000 + edge, y = 0 }, "Viper")
+  local rear = CTD.logistics.buildBlueOutpost({ x = 20000 + edge * 2, y = 0 }, "Viper")
+  T.eq(anchor, "Blue Outpost 01")
+  T.eq(inner, "Blue Outpost 02")
+  T.eq(rear, "Blue Outpost 03")
   local allowed, why = CTD.logistics.canPackBlueOutpost(inner)
   T.eq(allowed, false)
   T.eq(why, reasons().pack)
@@ -120,7 +169,7 @@ T.test("the rear tent packs into 1 crate and the tent holding the line does not"
     _SendMessage = function(_, text) replies[#replies + 1] = text end,
   }
   CTD.ctld.instance = inst
-  local unit = { GetVec2 = function() return { x = 6040, y = 0 } end }
+  local unit = { GetVec2 = function() return { x = 20000 + edge + 30, y = 0 } end }
   local packed, found = CTD.ctld.packOutpostNearby(inst, {}, unit, true)
   T.eq(packed, false)
   T.eq(found, true)
@@ -129,7 +178,7 @@ T.test("the rear tent packs into 1 crate and the tent holding the line does not"
   T.ok(CTD.state.blueOutposts[inner])
   T.eq(w.statics[inner].alive, true)
 
-  unit = { GetVec2 = function() return { x = 6000 + edge + 30, y = 0 } end }
+  unit = { GetVec2 = function() return { x = 20000 + edge * 2 + 30, y = 0 } end }
   packed, found = CTD.ctld.packOutpostNearby(inst, {}, unit, true)
   T.eq(packed, true)
   T.eq(found, true)
@@ -141,9 +190,13 @@ T.test("the rear tent packs into 1 crate and the tent holding the line does not"
   T.eq(CTD.state.blueOutposts[rear], nil)
   T.eq(w.statics[rear].alive, false)
   T.eq(w.drawings["blueoutpost-" .. rear], nil)
+  T.eq(w.drawings["blueoutpost-line"].kind, "polyline")
   T.eq(CTD.state.farps["CTD_FARP_ALPHA"].crates, 2, "packing does not take FARP crates")
   T.ok(CTD.logistics.packBlueOutpost(inner))
   T.eq(CTD.state.blueOutposts[inner], nil)
+  T.eq(w.drawings["blueoutpost-line"].kind, "circle")
+  T.ok(CTD.logistics.packBlueOutpost(anchor))
+  T.eq(w.drawings["blueoutpost-line"], nil)
 end)
 
 T.test("CTLD tells the pilot the reason instead of nil", function()
@@ -163,8 +216,9 @@ T.test("CTLD tells the pilot the reason instead of nil", function()
   T.eq(vehicle.destroyed, false)
   T.ok(replies[#replies]:find("Too close", 1, true))
   T.ok(not replies[#replies]:find("nil", 1, true))
-  local edge = edgeMile()
-  vehicle.GetVec2 = function() return { x = edge + 20, y = 0 } end
+  local edge, mile = edgeMile()
+  CTD.logistics.buildBlueOutpost({ x = mile * 2, y = 0 }, "Viper")
+  vehicle.GetVec2 = function() return { x = mile * 2 + edge + 50, y = 0 } end
   inst:OnAfterCratesBuild(nil, nil, nil, {}, { GetPlayerName = function() return "Viper" end }, vehicle)
   T.ok(replies[#replies]:find("Outside the blue line.", 1, true))
 end)
@@ -202,7 +256,7 @@ T.test("outpost crates come from a logistics center or a FARP tent that has the 
   T.eq(replies[#replies], reasons().crates)
 end)
 
-T.test("a saved outpost comes back on the next launch with its square", function()
+T.test("a saved outpost comes back on the next launch with its circle", function()
   local w = hub()
   local edge = edgeMile()
   CTD.state.blueOutposts["Blue Outpost 01"] = { x = 2000, y = 0, radius = 5000 }
@@ -221,11 +275,12 @@ T.test("a saved outpost comes back on the next launch with its square", function
   T.eq(CTD.state.world.baseline["Blue Outpost 01"], nil)
   T.ok(CTD.world.excluded("Blue Outpost 01"))
   T.ok(not CTD.world.excluded("CTD_FARP_Bassel Tent"))
-  local drawing = w.drawings["blueoutpost-Blue Outpost 01"]
-  T.eq(drawing.kind, "rect")
-  T.eq(drawing.edge, edge)
-  T.ok(CTD.logistics.inBlueZone({ x = 2000 + edge, y = edge }))
-  T.ok(not CTD.logistics.inBlueZone({ x = 2000 + edge + 5, y = edge }))
+  local drawing = w.drawings["blueoutpost-line"]
+  T.eq(drawing.kind, "circle")
+  T.eq(drawing.radius, edge)
+  T.eq(drawing.lineType, 2)
+  T.ok(CTD.logistics.inBlueZone({ x = 2000 + edge, y = 0 }))
+  T.ok(not CTD.logistics.inBlueZone({ x = 2000 + edge, y = edge }))
 end)
 
 T.test("drawRect uses rectToAll from one corner to the opposite corner", function()
@@ -262,6 +317,52 @@ T.test("drawRect uses rectToAll from one corner to the opposite corner", functio
   T.eq(calls[1].startPoint.z, -edge)
   T.eq(calls[1].endPoint.x, edge)
   T.eq(calls[1].endPoint.z, edge)
+  CTD.dcs = saved
+  trigger, land, world = nil, nil, nil
+end)
+
+T.test("the outpost web uses a dashed circle, then dashed lines", function()
+  T.fresh()
+  local calls = {}
+  trigger = { action = {
+    circleToAll = function(side, id, center, radius, color, fill, lineType, readOnly, message)
+      calls[#calls + 1] = { kind = "circle", side = side, radius = radius, lineType = lineType, readOnly = readOnly, message = message, center = center }
+    end,
+    lineToAll = function(side, id, startPoint, endPoint, color, lineType, readOnly, message)
+      calls[#calls + 1] = {
+        kind = "line", side = side, lineType = lineType, readOnly = readOnly, message = message,
+        startPoint = startPoint, endPoint = endPoint,
+      }
+    end,
+    textToAll = function() end,
+    removeMark = function() end,
+  } }
+  land = { getHeight = function() return 0 end }
+  world = { event = {
+    S_EVENT_BIRTH = 1, S_EVENT_DEAD = 2, S_EVENT_UNIT_LOST = 3, S_EVENT_PILOT_DEAD = 4,
+    S_EVENT_EJECTION = 5, S_EVENT_CRASH = 6, S_EVENT_PLAYER_LEAVE_UNIT = 7, S_EVENT_KILL = 8,
+    S_EVENT_SHOT = 9, S_EVENT_LAND = 10, S_EVENT_MARK_ADDED = 11, S_EVENT_MARK_CHANGE = 12,
+    S_EVENT_MARK_REMOVED = 13,
+  } }
+  local saved = CTD.dcs
+  dofile("src/ctd/dcs.lua")
+  CTD.dcs.drawCircle("blueoutpost-line", "blue", { x = 10000, y = 0 }, 6437.376, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, nil, 2)
+  T.eq(calls[1].kind, "circle")
+  T.eq(calls[1].side, 2)
+  T.eq(calls[1].lineType, 2)
+  T.eq(calls[1].radius, 6437.376)
+  T.eq(calls[1].center.z, 0)
+  CTD.dcs.drawPolyline("blueoutpost-line", "blue", {
+    { x = 0, y = 0 }, { x = 100, y = 0 }, { x = 100, y = 50 },
+  }, { 0, 0.4, 1, 1 }, true)
+  T.eq(calls[2].kind, "line")
+  T.eq(calls[2].lineType, 2)
+  T.eq(calls[2].readOnly, true)
+  T.eq(calls[2].message, "")
+  T.eq(calls[2].startPoint.x, 0)
+  T.eq(calls[2].startPoint.z, 0)
+  T.eq(calls[4].endPoint.x, 0)
+  T.eq(#calls, 4)
   CTD.dcs = saved
   trigger, land, world = nil, nil, nil
 end)
