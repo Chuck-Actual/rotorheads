@@ -386,6 +386,55 @@ T.test("a decommissioned FARP pad leaves the file even while the live snapshot s
   T.eq(moved.x, 80000)
 end)
 
+T.test("a FARP that reuses a decommissioned name is written as a pad with its services and the file shelf", function()
+  local miz = loadMiz()
+  local mission = sampleMission()
+  local world = {
+    baseline = {},
+    -- The old FARP OUTLAW and its pieces were seen before decommission. The new one is not alive
+    -- in the snapshot, because DCS lists a pad as an airbase and the pieces are not built yet.
+    seen = {
+      ["FARP OUTLAW"] = true, ["FARP OUTLAW Tent"] = true, ["FARP OUTLAW Ammo"] = true,
+      ["static1-9"] = true,
+    },
+    objects = {},
+    farps = {
+      { name = "FARP OUTLAW", x = 60000, y = 5000, pending = true },
+      { name = "static1-9", x = 50000, y = 9510, editor = true },
+    },
+    farpServices = { { kind = "static", label = "Tent", typeName = "FARP Tent", shape = "PalatkaB", dist = 70, bearing = 270 } },
+    pads = {},
+    airframes = 999,
+    helicopters = { "UH-1H" },
+  }
+  mission.coalition.blue.country[1].static = { group = {
+    { name = "static1-9", x = 50000, y = 9510, units = { { name = "static1-9", type = "FARP Tent", shape_name = "PalatkaB", category = "Fortifications", unitId = 79, x = 50000, y = 9510 } } },
+  } }
+  local _, result = miz.patch(mission, world)
+  local found = staticsNamed(mission)
+  T.eq(found["FARP OUTLAW"], 1, "the pad is written")
+  T.eq(found["FARP OUTLAW Tent"], 1, "its tent is written")
+  T.eq(found["static1-9"], nil, "a dead editor tent still leaves the file")
+  local padId = found["FARP OUTLAW#group"].units[1].unitId
+  local wh = miz.patchWarehouses({ warehouses = {} }, result, world)
+  local entry = wh.warehouses[padId]
+  T.ok(entry, "the pad has a warehouse entry")
+  T.eq(entry.unlimitedMunitions, false)
+  T.eq(entry.jet_fuel.InitFuel, 0)
+  local shelf, a2g = 0, 0
+  for _, w in pairs(entry.weapons) do
+    if miz.isAirToGround(w.wsType) then
+      T.eq(w.initialAmount, 0)
+      a2g = a2g + 1
+    else
+      T.eq(w.initialAmount, miz.FARP_STOCK)
+      shelf = shelf + 1
+    end
+  end
+  T.ok(shelf > 0 and a2g > 0)
+  T.eq(entry.aircrafts.helicopters["UH-1H"].initialAmount, 999)
+end)
+
 T.test("a blue pad whose tent is gone leaves the file even when the live mission never listed it", function()
   local miz = loadMiz()
   local mission = sampleMission()

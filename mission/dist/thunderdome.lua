@@ -334,8 +334,9 @@ CTD.config = {
     airframes = 999,
     -- On the shelf of a FARP built this session, before it is in a mission file: guns, rounds, rockets,
     -- pylons, pods, bombs, and air-to-air missiles. Air-to-ground missiles and fuel are not stocked.
-    -- A pad in the mission file gets its shelf from the file (miz.FARP_STOCK).
-    supply = { shells = 5000, gunmounts = 99, nurs = 999, containers = 99, adapters = 99, missiles = 99, bombs = 99, torpedoes = 99, droptanks = 99 },
+    -- A pad in the mission file gets its shelf from the file (miz.FARP_STOCK). Keep these equal to it,
+    -- so a pad the script had to spawn shows the same counts.
+    supply = { shells = 10000, gunmounts = 10000, nurs = 10000, containers = 10000, adapters = 10000, missiles = 10000, bombs = 10000, torpedoes = 10000, droptanks = 10000 },
     -- Pad faces north. Tent, depots, and the Humvee sit on the west side and face east.
     services = {
       { kind = "static", label = "Tent", typeName = "FARP Tent", shape = "PalatkaB", category = "Fortifications", dist = 70, bearing = 270, heading = 90 },

@@ -229,9 +229,9 @@ T.test("seeding a pad built this session fills the shelf and sets air-to-ground 
   seed({ setItem = function(_, item, count) written[item] = count end }, { missiles = { ["weapons.missiles.AGM_114K"] = 4 } }, true)
   ENUMS = nil
   T.eq(written["weapons.missiles.AGM_114K"], 4)
-  T.eq(written["weapons.missiles.AIM_9X"], 99)
-  T.eq(written["weapons.bombs.Mk_82"], 99)
-  T.eq(written["weapons.nurs.HYDRA_70_M151"], 999)
+  T.eq(written["weapons.missiles.AIM_9X"], 10000)
+  T.eq(written["weapons.bombs.Mk_82"], 10000)
+  T.eq(written["weapons.nurs.HYDRA_70_M151"], 10000)
 end)
 
 T.test("FARP Mustang keeps the Humvee east of the tent and deletes the extra", function()
@@ -740,13 +740,13 @@ end)
 
 T.test("FARP stocks guns, rockets, and air-to-air missiles, not air-to-ground", function()
   T.fresh()
-  T.eq(CTD.logistics.farpSupplyCount("shells", "weapons.shells.M230_HEDP M789"), 5000)
-  T.eq(CTD.logistics.farpSupplyCount("nurs", "weapons.nurs.HYDRA_70_M151"), 999)
+  T.eq(CTD.logistics.farpSupplyCount("shells", "weapons.shells.M230_HEDP M789"), 10000)
+  T.eq(CTD.logistics.farpSupplyCount("nurs", "weapons.nurs.HYDRA_70_M151"), 10000)
   T.eq(CTD.logistics.farpSupplyCount("containers", "weapons.containers.APK-9"), nil)
-  T.eq(CTD.logistics.farpSupplyCount("gunmounts", "weapons.gunmounts.{CH47_AFT_M134D}"), 99)
-  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.AIM_9X"), 99)
-  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.FIM_92C"), 99)
-  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.Mistral"), 99)
+  T.eq(CTD.logistics.farpSupplyCount("gunmounts", "weapons.gunmounts.{CH47_AFT_M134D}"), 10000)
+  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.AIM_9X"), 10000)
+  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.FIM_92C"), 10000)
+  T.eq(CTD.logistics.farpSupplyCount("missiles", "weapons.missiles.Mistral"), 10000)
   local keptOff = {
     "AGM_114K", "AGM_114", "Vikhr_M", "SA9M311", "ADM_141A", "ADM_141B", "AM39",
     "CM-400AKG", "M30", "M31", "HY-2", "Kh25MP_PRGS1VP", "Kh-66_Grom", "X_28",

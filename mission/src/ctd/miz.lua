@@ -998,12 +998,23 @@ function miz.patch(mission, world)
   for _, obj in ipairs(world.objects or {}) do
     if type(obj.name) == "string" then alive[obj.name] = obj end
   end
+  local farpByName, playerPad = {}, {}
+  for _, rec in ipairs(world.farps or {}) do
+    if type(rec.name) == "string" then
+      farpByName[rec.name] = rec
+      if not rec.editor then playerPad[rec.name] = true end
+    end
+  end
+  -- A FARP pad is never in the live snapshot, because DCS lists it as an airbase. A pad name stays
+  -- in seen after decommission, and the name bank hands it to the next FARP. The campaign record
+  -- decides whether that pad is written, so a reused name is not dropped as a dead object.
+  -- Editor records are named after their tent, which can die, so they are not exempt.
   local drop = {}
   for name in pairs(world.baseline or {}) do
-    if not alive[name] then drop[name] = true end
+    if not alive[name] and not playerPad[name] then drop[name] = true end
   end
   for name in pairs(world.seen or {}) do
-    if not alive[name] then drop[name] = true end
+    if not alive[name] and not playerPad[name] then drop[name] = true end
   end
   -- A FARP pad cannot be deleted in a running mission, so it is still in the live snapshot.
   -- Drop it anyway. A new FARP of the same name is written further down, at its new point.
@@ -1015,10 +1026,6 @@ function miz.patch(mission, world)
   end
   -- A pad with no campaign record is the one decommission left behind. DCS will not delete it
   -- in the running mission, and the live snapshot still lists it, so the file has to leave it out.
-  local farpByName = {}
-  for _, rec in ipairs(world.farps or {}) do
-    if type(rec.name) == "string" then farpByName[rec.name] = rec end
-  end
   local function sparePad(name, unit)
     if type(name) ~= "string" or name == "" or farpByName[name] then return false end
     if type(unit) ~= "table" then return false end
