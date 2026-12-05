@@ -850,6 +850,9 @@ T.test("decommissioning a FARP removes the pad and places one crate", function()
   w.statics["FARP OUTLAW Tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80000, y = -70 }, side = "blue" }
   w.statics["editor tent"] = { alive = true, typeName = "FARP Tent", point = { x = 80020, y = 0 }, side = "blue" }
   w.statics["Far crate"] = { alive = true, typeName = "container_cargo", point = { x = 90000, y = 0 }, side = "blue" }
+  table.insert(w.units, { name = "vehicle1-3", typeName = "Hummer", side = "blue", ground = true, alive = true, pos = { x = 80040, y = 10 } })
+  table.insert(w.units, { name = "CTD_TPL_BLUE_HMMWV_TOW#001-01", typeName = "Hummer", side = "blue", ground = true, alive = true, pos = { x = 80030, y = 10 } })
+  table.insert(w.units, { name = "Far Humvee", typeName = "Hummer", side = "blue", ground = true, alive = true, pos = { x = 90000, y = 0 } })
   CTD.state.world = {
     objects = {
       { name = "FARP OUTLAW", x = 80000, y = 0 },
@@ -886,6 +889,9 @@ T.test("decommissioning a FARP removes the pad and places one crate", function()
   T.eq(w.statics["FARP OUTLAW Tent"].alive, false)
   T.eq(w.statics["editor tent"].alive, false)
   T.eq(w.statics["Far crate"].alive, true)
+  T.eq(w.units[1].alive, false, "the editor M1025 beside the FARP is removed")
+  T.eq(w.units[2].alive, true, "a crate Humvee the player unpacked stays")
+  T.eq(w.units[3].alive, true)
   T.eq(CTD.state.world.seen["FARP OUTLAW"], true)
   T.eq(CTD.state.world.seen["editor tent"], true)
   T.eq(CTD.state.world.baseline["FARP OUTLAW"], nil)

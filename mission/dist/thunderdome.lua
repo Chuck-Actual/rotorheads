@@ -2882,6 +2882,20 @@ local function serviceBeside(farp, pieces)
   return extra
 end
 
+-- The service Humvee is a vehicle, so the static scan never sees it. A script-built one is named
+-- after the FARP. An editor one keeps its own name, and that is the M1025 left at OUTCAST.
+local function humveesBeside(farp, pieces)
+  local extra = {}
+  if not CTD.dcs.groundUnitsInRadius then return extra end
+  for _, unit in ipairs(CTD.dcs.groundUnitsInRadius("blue", farp, 150) or {}) do
+    if unit.name and not pieces[unit.name] and logistics.isServiceHumvee(unit) then
+      extra[#extra + 1] = unit.name
+    end
+  end
+  table.sort(extra)
+  return extra
+end
+
 -- An editor FARP found through its tent sits on the tent, about 70 m from the pad.
 local function padsNear(farp)
   local found = {}
@@ -2901,6 +2915,7 @@ function logistics.decommissionFarp(name)
   if farp.label then pieces[farp.label] = true end
   for _, padName in ipairs(padsNear(farp)) do pieces[padName] = true end
   for _, extra in ipairs(serviceBeside(farp, pieces)) do pieces[extra] = true end
+  for _, humvee in ipairs(humveesBeside(farp, pieces)) do pieces[humvee] = true end
   CTD.state.farps[name] = nil
   if CTD.state.padStock then CTD.state.padStock[name] = nil end
   local saved = CTD.state.world
@@ -2909,6 +2924,7 @@ function logistics.decommissionFarp(name)
   for pieceName in pairs(pieces) do
     if CTD.dcs.silenceFarp then CTD.dcs.silenceFarp(pieceName) end
     if CTD.dcs.destroyNamed then CTD.dcs.destroyNamed(pieceName) end
+    if CTD.dcs.destroyUnit then CTD.dcs.destroyUnit(pieceName) end
     if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(pieceName) end
   end
   if CTD.dcs.removeDrawing then
