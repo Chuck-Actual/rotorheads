@@ -112,6 +112,67 @@ T.test("a save that already kept the default 100s loses those counts once and ke
   T.eq(CTD.state.padStock["FARP OUTLAW"].missiles["weapons.missiles.AGM_114K"], 6)
 end)
 
+T.test("a delivery to a player FARP the static list does not return is saved and written back after a restart", function()
+  T.fresh()
+  CTD.state.warehouseReset = 1
+  CTD.state.a2gDefaultCleared = true
+  CTD.state.farps["FARP WARHORSE"] = { name = "FARP WARHORSE", x = 1000, y = 2000, built = true, crates = 0 }
+  CTD.state.farps["LC Bassel"] = { name = "LC Bassel", x = 0, y = 0, lc = true, built = true }
+  CTD.state.farps["static1-5 tent"] = { name = "static1-5 tent", x = 5000, y = 0, editor = true }
+  -- In DCS a FARP pad is an airbase. coalition.getStaticObjects leaves it out.
+  CTD.dcs.farpPads = function() return {} end
+  local writes = {}
+  CTD.dcs.writePadStock = function(name, stock) writes[#writes + 1] = { name = name, stock = stock } return true end
+  CTD.dcs.restockPad = function() end
+  local live = { fuelKg = 0, missiles = {} }
+  CTD.dcs.readPadStock = function(name) if name == "FARP WARHORSE" then return live end end
+
+  T.eq(table.concat(CTD.logistics.limitedPads(), ","), "FARP WARHORSE", "player pad found by its record, not the LC or the editor tent")
+  CTD.logistics.syncPads()
+  T.eq(writes[1].name, "FARP WARHORSE")
+  T.eq(writes[1].stock.fuelKg, 0, "a fresh FARP starts empty")
+  T.ok(CTD.logistics.padHold["FARP WARHORSE"], "the launch write starts the read-back hold")
+
+  live = { fuelKg = 4000, missiles = {
+    ["weapons.missiles.AGM_114K"] = 32, ["weapons.missiles.AGM_114L"] = 32, ["weapons.missiles.Vikhr_M"] = 24,
+  } }
+  CTD.logistics.padHold["FARP WARHORSE"] = -1
+  CTD.logistics.captureStocks()
+  local saved = CTD.state.padStock["FARP WARHORSE"]
+  T.eq(saved.fuelKg, 4000)
+  T.eq(saved.missiles["weapons.missiles.AGM_114K"], 32)
+  T.eq(saved.missiles["weapons.missiles.Vikhr_M"], 24)
+  T.eq(CTD.state.farps["FARP WARHORSE"].liquids[0], 4000)
+
+  local state = {}
+  CTD.world.describeFarps(state)
+  T.eq(state.pads["FARP WARHORSE"], 4000, "the campaign file gets the delivered fuel")
+
+  -- Next launch: the same save, a fresh session.
+  local campaign = CTD.util.deserialize(CTD.util.serialize(CTD.state))
+  T.fresh()
+  for k, v in pairs(campaign) do CTD.state[k] = v end
+  CTD.dcs.farpPads = function() return {} end
+  writes = {}
+  CTD.dcs.writePadStock = function(name, stock) writes[#writes + 1] = { name = name, stock = stock } return true end
+  CTD.dcs.restockPad = function() end
+  CTD.logistics.clearCarriedStock()
+  CTD.logistics.syncPads()
+  T.eq(writes[1].name, "FARP WARHORSE")
+  T.eq(writes[1].stock.fuelKg, 4000)
+  T.eq(writes[1].stock.missiles["weapons.missiles.AGM_114K"], 32)
+  T.eq(writes[1].stock.missiles["weapons.missiles.AGM_114L"], 32)
+  T.eq(writes[1].stock.missiles["weapons.missiles.Vikhr_M"], 24)
+end)
+
+T.test("a retired pad name is not written or read", function()
+  T.fresh()
+  CTD.state.farps["FARP GHOST"] = { name = "FARP GHOST", built = true }
+  CTD.state.retiredPads = { ["FARP GHOST"] = true, ["FARP OLD"] = true }
+  CTD.dcs.farpPads = function() return { "FARP OLD" } end
+  T.eq(#CTD.logistics.limitedPads(), 0)
+end)
+
 T.test("a pad that has not been written yet is not read back, so the default 100 is not saved", function()
   T.fresh()
   CTD.state.padStock["FARP OUTLAW"] = { fuelKg = 0, missiles = {}, granted = true }

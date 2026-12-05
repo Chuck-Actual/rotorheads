@@ -2994,10 +2994,8 @@ function logistics.spawnBuilt()
 end
 
 function logistics.captureStocks()
-  if CTD.dcs.farpPads then
-    for _, name in ipairs(CTD.dcs.farpPads()) do
-      if logistics.padHold[name] == nil then logistics.writeLimitedStock(name) end
-    end
+  for _, name in ipairs(logistics.limitedPads()) do
+    if logistics.padHold[name] == nil then logistics.writeLimitedStock(name) end
   end
   logistics.capturePads()
 end
@@ -3092,9 +3090,30 @@ function logistics.writeLimitedStock(name)
   if wrote and logistics.padHold[name] == nil then logistics.padHold[name] = CTD.dcs.now() + 25 end
 end
 
+-- Pads whose fuel and air-to-ground missiles are written at launch and read back while flying.
+-- A player FARP pad has the same name as its campaign record. DCS lists a FARP pad as an airbase
+-- and coalition.getStaticObjects does not return it, so the static list alone missed every player
+-- pad: nothing was read, and a delivery never reached the save. Editor FARPs are registered under
+-- their tent's name and are written by equipEditorFarps instead.
+function logistics.limitedPads()
+  local names, seen = {}, {}
+  local retired = CTD.state.retiredPads or {}
+  local function add(name)
+    if type(name) == "string" and name ~= "" and not seen[name] and not retired[name] then
+      seen[name] = true
+      names[#names + 1] = name
+    end
+  end
+  for _, name in ipairs(CTD.dcs.farpPads and CTD.dcs.farpPads() or {}) do add(name) end
+  for name, farp in pairs(CTD.state.farps or {}) do
+    if type(farp) == "table" and farp.built and not farp.pending and not farp.editor and not farp.lc then add(name) end
+  end
+  table.sort(names)
+  return names
+end
+
 function logistics.syncPads()
-  if not CTD.dcs.farpPads then return end
-  for _, name in ipairs(CTD.dcs.farpPads()) do
+  for _, name in ipairs(logistics.limitedPads()) do
     logistics.writeLimitedStock(name)
   end
 end
@@ -3116,9 +3135,7 @@ function logistics.capturePads()
   local names = {}
   for name in pairs(CTD.state.padStock or {}) do names[name] = true end
   for name in pairs(logistics.sessionSpawned or {}) do names[name] = true end
-  if CTD.dcs.farpPads then
-    for _, name in ipairs(CTD.dcs.farpPads()) do names[name] = true end
-  end
+  for _, name in ipairs(logistics.limitedPads()) do names[name] = true end
   for name in pairs(names) do
     local hold = logistics.padHold[name]
     local ready = hold ~= nil and CTD.dcs.now() >= hold
