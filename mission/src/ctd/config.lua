@@ -153,6 +153,16 @@ CTD.config = {
     blockAirfield = 2500,
   },
 
+  -- Player blue outposts. The logistics center is the anchor and is not one of the five.
+  -- Each tent owns an axis-aligned square. The edge is 4 statute miles from the tent.
+  blueOutpost = {
+    mile = 1609.344,
+    edgeMiles = 4,
+    maxPerArea = 5,
+    -- CTLD Pack reaches the tent from this distance, the same reach as a MASH.
+    packRadius = 100,
+  },
+
   mash = {
     crates = 6,
     crateMass = 400,

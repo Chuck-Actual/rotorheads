@@ -663,6 +663,24 @@ function dcs.drawCircle(id, side, point, radius, lineColor, fillColor, text)
   dcs.drawIds[id] = ids
 end
 
+-- Axis-aligned rectangle. Hoggit DCS_func_rectToAll: the mark runs from startPoint
+-- in one corner to endPoint in the opposite corner.
+function dcs.drawRect(id, side, corner, opposite, lineColor, fillColor, text)
+  dcs.removeDrawing(id)
+  local sideId = SIDE_IDS[side] or -1
+  local rectId, textId = dcs.nextDrawId, dcs.nextDrawId + 1
+  dcs.nextDrawId = dcs.nextDrawId + 2
+  trigger.action.rectToAll(sideId, rectId, vec3(corner), vec3(opposite), lineColor, fillColor, 1, true, "")
+  local ids = { rectId }
+  if text then
+    local a, b = util.toVec2(corner), util.toVec2(opposite)
+    local labelPoint = { x = (a.x + b.x) / 2, y = (a.y + b.y) / 2 }
+    trigger.action.textToAll(sideId, textId, vec3(labelPoint), { 1, 1, 1, 1 }, { 0, 0, 0, 0.4 }, 12, true, text)
+    table.insert(ids, textId)
+  end
+  dcs.drawIds[id] = ids
+end
+
 function dcs.message(side, text, duration)
   if side == "all" then
     trigger.action.outText(text, duration or 10)
@@ -1081,6 +1099,13 @@ function dcs.spawnMash(name, point)
   local tent = SPAWNSTATIC:NewFromType("Tent04", "Fortifications", country.id.USA)
   tent:InitShape("M92_Tent04")
   tent:SpawnFromCoordinate(c, 0, name .. " tent")
+end
+
+function dcs.spawnOutpost(name, point)
+  local c = COORDINATE:NewFromVec2(util.toVec2(point))
+  local tent = SPAWNSTATIC:NewFromType("Tent04", "Fortifications", country.id.USA)
+  tent:InitShape("M92_Tent04")
+  tent:SpawnFromCoordinate(c, 0, name)
 end
 
 return dcs

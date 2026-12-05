@@ -1166,26 +1166,313 @@ function logistics.blueZones()
       end
     end
   end
+  local edge = logistics.blueOutpostEdge()
+  for _, hub in ipairs(logistics.logisticsCenters()) do
+    table.insert(zones, { name = hub.name, point = { x = hub.x, y = hub.y }, radius = edge, edge = edge, square = true })
+  end
   for name, bo in pairs(CTD.state.blueOutposts) do
-    table.insert(zones, { name = name, point = { x = bo.x, y = bo.y }, radius = bo.radius })
+    table.insert(zones, { name = name, point = { x = bo.x, y = bo.y }, radius = edge, edge = edge, square = true })
   end
   return zones
 end
 
 function logistics.inBlueZone(point)
   for _, z in ipairs(logistics.blueZones()) do
-    if util.distance(z.point, point) <= z.radius then return true end
+    if z.square then
+      if logistics.pointInBlueSquare(point, z.point, z.edge or z.radius) then return true end
+    elseif util.distance(z.point, point) <= z.radius then
+      return true
+    end
   end
   return false
 end
 
+-- Player blue outposts --------------------------------------------------------
+-- The logistics center is the anchor. It is not one of the five outposts.
+-- Each tent owns an axis-aligned square whose edge is 4 statute miles from the tent.
+-- The blue area is every hub square plus every outpost square.
+
+function logistics.blueOutpostEdge()
+  local cfg = CTD.config.blueOutpost or {}
+  local mile = cfg.mile or 1609.344
+  local edge = mile * (cfg.edgeMiles or 4)
+  local maxCount = cfg.maxPerArea or 5
+  return edge, mile, maxCount
+end
+
+function logistics.blueOutpostReasons()
+  local _, _, maxCount = logistics.blueOutpostEdge()
+  return {
+    outside = "Outside the blue line.",
+    close = "Too close to another outpost or the logistics hub.",
+    limit = string.format("The limit of %d outposts in this area has been reached.", maxCount),
+    pack = "Packing this outpost would leave another outpost outside the blue line.",
+    crates = "Outpost crates can only be taken from a logistics center or a FARP tent.",
+  }
+end
+
+function logistics.logisticsCenters()
+  local list = {}
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if farp.lc and farp.x and farp.y then list[#list + 1] = farp end
+  end
+  return list
+end
+
+function logistics.isBlueOutpostName(name)
+  return type(name) == "string" and name:sub(1, #"Blue Outpost ") == "Blue Outpost "
+end
+
+-- Inclusive. A point on the edge is inside the square. The corner is inside too,
+-- which a circle of this radius would miss.
+function logistics.pointInBlueSquare(point, center, edge)
+  local p, c = util.toVec2(point), util.toVec2(center)
+  local slack = 0.05
+  return math.abs(p.x - c.x) <= edge + slack and math.abs(p.y - c.y) <= edge + slack
+end
+
+function logistics.blueSquares(exceptName)
+  local squares = {}
+  for _, hub in ipairs(logistics.logisticsCenters()) do
+    squares[#squares + 1] = { kind = "hub", name = hub.name, x = hub.x, y = hub.y }
+  end
+  for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    if name ~= exceptName then
+      squares[#squares + 1] = { kind = "outpost", name = name, x = bo.x, y = bo.y }
+    end
+  end
+  return squares
+end
+
+function logistics.squareCovers(squares, point, edge)
+  for i = 1, #squares do
+    if logistics.pointInBlueSquare(point, squares[i], edge) then return true end
+  end
+  return false
+end
+
+-- Outposts whose squares touch this point, counting a merge when the point sits in more than one area.
+-- Nil means the point is outside every square.
+function logistics.blueOutpostAreaCount(point)
+  local edge = logistics.blueOutpostEdge()
+  local squares = logistics.blueSquares()
+  local n = #squares
+  if n == 0 then return nil end
+  local parent = {}
+  for i = 1, n do parent[i] = i end
+  local function find(i)
+    local p = i
+    while parent[p] ~= p do p = parent[p] end
+    local cursor = i
+    while parent[cursor] ~= p do
+      local nextCursor = parent[cursor]
+      parent[cursor] = p
+      cursor = nextCursor
+    end
+    return p
+  end
+  local function union(a, b)
+    local pa, pb = find(a), find(b)
+    if pa ~= pb then parent[pa] = pb end
+  end
+  for i = 1, n do
+    for j = i + 1, n do
+      if logistics.pointInBlueSquare(squares[i], squares[j], edge) then union(i, j) end
+    end
+  end
+  local seen, count, inside = {}, 0, false
+  for i = 1, n do
+    if logistics.pointInBlueSquare(point, squares[i], edge) then
+      inside = true
+      local root = find(i)
+      if not seen[root] then
+        seen[root] = true
+        for j = 1, n do
+          if squares[j].kind == "outpost" and find(j) == root then count = count + 1 end
+        end
+      end
+    end
+  end
+  if not inside then return nil end
+  return count
+end
+
+function logistics.validateBlueOutpost(point)
+  local edge, mile, maxCount = logistics.blueOutpostEdge()
+  local reasons = logistics.blueOutpostReasons()
+  if not logistics.squareCovers(logistics.blueSquares(), point, edge) then
+    return false, reasons.outside
+  end
+  -- A few centimeters of slack keeps a point that is 1 mile out from failing on float error.
+  local function nearerThanMile(other)
+    return util.distance(other, point) < mile - 0.05
+  end
+  for _, hub in ipairs(logistics.logisticsCenters()) do
+    if nearerThanMile(hub) then return false, reasons.close end
+  end
+  for _, bo in pairs(CTD.state.blueOutposts or {}) do
+    if nearerThanMile(bo) then return false, reasons.close end
+  end
+  local count = logistics.blueOutpostAreaCount(point)
+  if count and count >= maxCount then return false, reasons.limit end
+  return true
+end
+
+function logistics.nextBlueOutpostName()
+  local n = 1
+  while CTD.state.blueOutposts[string.format("Blue Outpost %02d", n)] do n = n + 1 end
+  return string.format("Blue Outpost %02d", n)
+end
+
+local BLUE_LINE = { 0, 0.4, 1, 1 }
+local BLUE_FILL = { 0, 0.4, 1, 0.08 }
+
+function logistics.drawBlueLines()
+  if not CTD.dcs.drawRect then return end
+  local edge = logistics.blueOutpostEdge()
+  local function square(id, point, text)
+    local corner = { x = point.x - edge, y = point.y - edge }
+    local opposite = { x = point.x + edge, y = point.y + edge }
+    CTD.dcs.drawRect(id, "blue", corner, opposite, BLUE_LINE, BLUE_FILL, text)
+  end
+  for _, hub in ipairs(logistics.logisticsCenters()) do
+    square("blueoutpost-hub-" .. hub.name, hub, logistics.displayName(hub))
+  end
+  for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    square("blueoutpost-" .. name, bo, name)
+  end
+end
+
+-- Where an outpost kit may be picked up. A logistics center is unlimited.
+-- A FARP tent has to have the crates. Anywhere else is refused.
+function logistics.outpostCrateSource(point)
+  if not point or point.x == nil then return nil end
+  local tentRadius = fcfg().loadRadius or 150
+  local lcRadius = fcfg().lcLoadRadius or 500
+  local tent = logistics.nearestTent(point, tentRadius)
+  local bestUnlimited, bestUnlimitedDist
+  local bestLimited, bestLimitedDist
+  for _, farp in pairs(CTD.state.farps or {}) do
+    if farp.x and farp.y then
+      local unlimited = logistics.hasUnlimitedCrates(farp)
+      local radius = unlimited and lcRadius or tentRadius
+      local covered = util.distance(farp, point) <= radius
+      if not covered then
+        for _, lp in ipairs(farp.loadPoints or {}) do
+          if util.distance(lp, point) <= radius then covered = true break end
+        end
+      end
+      if not covered and not unlimited and tent and util.distance(tent, farp) <= 1000 then
+        covered = true
+      end
+      if covered then
+        local d = util.distance(farp, point)
+        if unlimited then
+          if not bestUnlimitedDist or d < bestUnlimitedDist then bestUnlimited, bestUnlimitedDist = farp, d end
+        elseif not bestLimitedDist or d < bestLimitedDist then
+          bestLimited, bestLimitedDist = farp, d
+        end
+      end
+    end
+  end
+  return bestUnlimited or bestLimited
+end
+
 function logistics.buildBlueOutpost(point, builtBy)
-  local n = util.count(CTD.state.blueOutposts) + 1
-  local name = string.format("Blue Outpost %02d", n)
-  CTD.state.blueOutposts[name] = { x = point.x, y = point.y, radius = 5000 }
-  CTD.dcs.drawCircle("blueoutpost-" .. name, "blue", point, 5000, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
-  CTD.dcs.message("blue", string.format("%s established %s. The blue zone has grown.", builtBy or "A pilot", name), 15)
+  local ok, reason = logistics.validateBlueOutpost(point)
+  if not ok then return nil, reason end
+  local name = logistics.nextBlueOutpostName()
+  local edge = logistics.blueOutpostEdge()
+  CTD.state.blueOutposts[name] = { x = point.x, y = point.y, edge = edge }
+  if CTD.dcs.spawnOutpost then CTD.dcs.spawnOutpost(name, point) end
+  logistics.drawBlueLines()
+  CTD.dcs.message("blue", string.format("%s established %s. The blue line has grown.", builtBy or "A pilot", name), 15)
   return name
+end
+
+function logistics.canPackBlueOutpost(name)
+  local bo = CTD.state.blueOutposts and CTD.state.blueOutposts[name]
+  if not bo then return false, "No blue outpost here." end
+  local edge = logistics.blueOutpostEdge()
+  local squares = logistics.blueSquares(name)
+  for otherName, other in pairs(CTD.state.blueOutposts) do
+    if otherName ~= name then
+      -- A tent is always inside its own square. It has to sit in the hub or in another tent's square.
+      local covered = false
+      for i = 1, #squares do
+        local sq = squares[i]
+        if sq.name ~= otherName and logistics.pointInBlueSquare(other, sq, edge) then
+          covered = true
+          break
+        end
+      end
+      if not covered then return false, logistics.blueOutpostReasons().pack end
+    end
+  end
+  return true
+end
+
+function logistics.nearestBlueOutpost(point, radius)
+  local cfg = CTD.config.blueOutpost or {}
+  radius = radius or cfg.packRadius or 100
+  local bestName, best, bestDist
+  for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    local d = util.distance(bo, point)
+    if d <= radius and (not bestDist or d < bestDist) then
+      bestName, best, bestDist = name, bo, d
+    end
+  end
+  return bestName, best, bestDist
+end
+
+function logistics.forgetBlueOutpostObject(name)
+  local saved = CTD.state.world
+  if saved and saved.objects then
+    local objects = {}
+    for _, obj in ipairs(saved.objects) do
+      if obj.name ~= name then objects[#objects + 1] = obj end
+    end
+    saved.objects = objects
+  end
+  if saved and saved.baseline then saved.baseline[name] = nil end
+  if CTD.dcs.destroyStatic then CTD.dcs.destroyStatic(name) end
+  if CTD.dcs.removeDrawing then CTD.dcs.removeDrawing("blueoutpost-" .. name) end
+end
+
+-- Take one player outpost out of the campaign. The crates are CTLD's job.
+function logistics.packBlueOutpost(name)
+  local ok, reason = logistics.canPackBlueOutpost(name)
+  if not ok then return nil, reason end
+  local bo = CTD.state.blueOutposts[name]
+  CTD.state.blueOutposts[name] = nil
+  logistics.forgetBlueOutpostObject(name)
+  logistics.drawBlueLines()
+  return bo
+end
+
+function logistics.spawnBlueOutposts()
+  local saved = CTD.state.world
+  if saved and saved.objects then
+    local objects = {}
+    for _, obj in ipairs(saved.objects) do
+      if not logistics.isBlueOutpostName(obj.name) then objects[#objects + 1] = obj end
+    end
+    saved.objects = objects
+  end
+  if saved and saved.baseline then
+    for objName in pairs(saved.baseline) do
+      if logistics.isBlueOutpostName(objName) then saved.baseline[objName] = nil end
+    end
+  end
+  if CTD.dcs.staticObjects and CTD.dcs.destroyStatic then
+    for _, static in ipairs(CTD.dcs.staticObjects()) do
+      if logistics.isBlueOutpostName(static.name) then CTD.dcs.destroyStatic(static.name) end
+    end
+  end
+  for name, bo in pairs(CTD.state.blueOutposts or {}) do
+    if CTD.dcs.spawnOutpost then CTD.dcs.spawnOutpost(name, bo) end
+  end
+  logistics.drawBlueLines()
 end
 
 -- MASH ------------------------------------------------------------------------
@@ -1501,6 +1788,7 @@ function logistics.start()
       logistics.syncPads()
       logistics.refreshMapLabels()
       logistics.refreshMashLabels()
+      logistics.drawBlueLines()
       if CTD.ctld and CTD.ctld.refreshZones then CTD.ctld.refreshZones() end
     end
     CTD.after(2, catchLatePads)
@@ -1517,9 +1805,7 @@ function logistics.start()
   CTD.every(30, function()
     if CTD.persistence and CTD.persistence.save then CTD.persistence.save() end
   end)
-  for name, bo in pairs(CTD.state.blueOutposts) do
-    CTD.dcs.drawCircle("blueoutpost-" .. name, "blue", bo, bo.radius, { 0, 0.4, 1, 1 }, { 0, 0.4, 1, 0.08 }, name)
-  end
+  logistics.spawnBlueOutposts()
 end
 
 return logistics

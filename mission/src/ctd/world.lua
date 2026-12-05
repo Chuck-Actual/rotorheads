@@ -34,6 +34,8 @@ function world.excluded(name)
   end
   -- The hospital tent is spawned from CTD.state.mashes. Saving it here put a second tent on the airfield.
   if CTD.logistics and CTD.logistics.isMashTent and CTD.logistics.isMashTent({ name = name }) then return true end
+  -- Player outpost tents are spawned from CTD.state.blueOutposts.
+  if CTD.logistics and CTD.logistics.isBlueOutpostName and CTD.logistics.isBlueOutpostName(name) then return true end
   return false
 end
 

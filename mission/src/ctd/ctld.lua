@@ -755,29 +755,95 @@ function ctld.packMashNearby(inst, group, unit, announceMiss)
   return true, true
 end
 
+function ctld.outpostCargo(inst)
+  local wanted = CTD.config.kits.outpost.name
+  for _, list in ipairs({ inst.Cargo_Crates, inst.Cargo_Statics }) do
+    for _, cargo in pairs(list or {}) do
+      local name = cargo.GetName and cargo:GetName() or cargo.Name
+      if name == wanted then return cargo end
+    end
+  end
+end
+
+-- Pack turns the outpost tent back into the four outpost crates. Same cargo path as a MASH.
+function ctld.packOutpostNearby(inst, group, unit, announceMiss)
+  local point = ctld.pilotPoint(group, unit)
+  if not point then
+    if announceMiss then ctld.reply(group, "Cannot find the helicopter, so the outpost was left up.") end
+    return false, false
+  end
+  local reach = (CTD.config.blueOutpost and CTD.config.blueOutpost.packRadius) or 100
+  local name = CTD.logistics.nearestBlueOutpost(point, reach)
+  if not name then
+    if announceMiss then
+      ctld.reply(group, string.format("No outpost within %d m. Land next to the tent and pack again.", reach))
+    end
+    return false, false
+  end
+  local allowed, why = CTD.logistics.canPackBlueOutpost(name)
+  if not allowed then
+    ctld.reply(group, why)
+    return false, true
+  end
+  local cargo = ctld.outpostCargo(inst)
+  if not cargo or not inst._GetCrates then
+    ctld.reply(group, "Outpost crates are not on the CTLD list, so the tent was left up.")
+    return false, true
+  end
+  local count = CTD.config.kits.outpost.crates or 4
+  local placed = inst:_GetCrates(group, unit, cargo, count, false, true, true)
+  if placed ~= true then
+    ctld.reply(group, name .. " is still up. The crates were not placed.")
+    return false, true
+  end
+  local packed, packWhy = CTD.logistics.packBlueOutpost(name)
+  if not packed then
+    ctld.reply(group, packWhy or name .. " is still up.")
+    return false, true
+  end
+  ctld.reply(group, string.format("%s packed. %d outpost crates are on the ground. Load them with CTLD, or with the Chinook rearm and refuel cargo menu.", name, count))
+  return true, true
+end
+
 function ctld.installHooks(inst)
   local packNearby = inst._PackCratesNearby
   if packNearby then
     function inst:_PackCratesNearby(Group, Unit, ...)
       local packed, found = ctld.packMashNearby(self, Group, Unit, false)
       if found then return packed end
+      packed, found = ctld.packOutpostNearby(self, Group, Unit, false)
+      if found then return packed end
       return packNearby(self, Group, Unit, ...)
     end
   end
 
   -- Per-FARP crate stock. LCs and ships are unlimited; FARP construction crates only come from LCs and ships.
-  -- Packing a MASH places crates that already exist. It does not draw them from FARP stock.
+  -- Packing a MASH or an outpost places crates that already exist. It does not draw them from FARP stock.
+  -- Outpost crates themselves come only from a logistics center or a FARP tent.
   function inst:CanGetCrates(Group, Unit, Cargo, number, drop, pack)
     if pack then return true end
     local point = Unit and Unit.GetVec2 and Unit:GetVec2()
+    local cargoName = Cargo and Cargo.GetName and Cargo:GetName() or ""
+    local kit = kitName(cargoName)
+    if kit == "outpost" then
+      local source = point and CTD.logistics.outpostCrateSource(point)
+      if not source then
+        ctld.reply(Group, CTD.logistics.blueOutpostReasons().crates)
+        return false
+      end
+      local count = tonumber(number) or (Cargo.GetCratesNeeded and Cargo:GetCratesNeeded()) or 1
+      if not CTD.logistics.takeCrates(source, count) then
+        ctld.reply(Group, string.format("%s only has %d crates left. Ask a C-130 or a convoy to resupply it.", CTD.logistics.displayName(source), source.crates))
+        return false
+      end
+      return true
+    end
     local farp = point and CTD.logistics.farpAt(point)
     if not farp and point and CTD.logistics.nearestTent then
       local tent = CTD.logistics.nearestTent(point, CTD.config.farp.loadRadius or 150)
       if tent then farp = CTD.logistics.farpAt(tent, 1000) end
     end
     if not farp then return true end
-    local cargoName = Cargo:GetName()
-    local kit = kitName(cargoName)
     if (kit == "farp" or CTD.logistics.isGeneralSupply(cargoName)) and not CTD.logistics.hasUnlimitedCrates(farp) then
       ctld.reply(Group, "General supply and FARP crates are only available at Logistics Centers and ships.")
       return false
@@ -862,7 +928,7 @@ function ctld.installHooks(inst)
     elseif kit == "mash" then
       ok, reason = CTD.logistics.buildMash(point, player)
     elseif kit == "outpost" then
-      ok = CTD.logistics.buildBlueOutpost(point, player)
+      ok, reason = CTD.logistics.buildBlueOutpost(point, player)
     elseif kit == "uhRepair" then
       ok = ctld.deployFatCow(point, Unit)
     end

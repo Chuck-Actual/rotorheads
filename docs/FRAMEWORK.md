@@ -139,9 +139,23 @@ A new aircraft after a crash keeps the group name. MOOSE caches each group menu 
 
 A crash, ejection, stranded crew, or disembark inside the block does not leave a downed pilot. The block is 400 m around every FARP pad and load point (`config.csar.blockFarp`), 400 m around a friendly ship or small pad, and 2500 m around a friendly airfield beacon (`config.csar.blockAirfield`). The pilot hears "No CSAR" and the life rules are unchanged. Pilots already standing in that block, including ones reloaded from the CSAR save, are deleted on launch and about every 30 seconds. `world` does not write `CTD Pilot` or `Downed Pilot` groups into the next mission file.
 
+### Player blue outposts
+
+Player outposts are `CTD.state.blueOutposts`, built by `logistics.buildBlueOutpost` when CTLD builds the 4-crate `OUTPOST` kit (`config.kits.outpost`, template `CTD_TPL_BLUE_OUTPOST_KIT`). Red outposts stay in `outposts.lua` and are still the editor zones named `CTD_OUTPOST_`. This line does not use them.
+
+The logistics center (`farp.lc`) is the anchor. It is not one of the five. Each tent, and the hub, owns an axis-aligned square whose edge is 4 statute miles from the point (`config.blueOutpost`: 1609.344 m × 4 = 6437.376 m, so the square is 12874.752 m on a side). The blue area is the hub square plus every player-outpost square. A point on the edge is inside, including the corner. The old 5000 m circle is not the test.
+
+`dcs.drawRect` draws that square with `trigger.action.rectToAll` (Hoggit `DCS_func_rectToAll`: one corner to the opposite corner). The mark id is `blueoutpost-<name>` for a tent and `blueoutpost-hub-<name>` for a logistics center. Saved outposts are spawned again from `logistics.spawnBlueOutposts` on launch, and the squares are drawn again. A stored `radius` of 5000 is ignored. The live map still exports `radius` as the half-edge.
+
+A new tent has to sit inside the blue area, at least 1 mile from every other player outpost and from the hub. A gap that is short of that mile by less than 5 cm still counts, so a point placed 1 mile out is not refused by coordinate rounding. One connected blue area holds at most 5 player outposts. A point that sits in two areas is refused when those areas together already hold 5. The sixth in that area is refused. `buildBlueOutpost` returns `nil` and a reason string: `Outside the blue line.`, `Too close to another outpost or the logistics hub.`, or `The limit of 5 outposts in this area has been reached.` CTLD says that reason. A truthy return is the outpost name.
+
+The tent is a `Tent04` named `Blue Outpost NN`. `world.excluded` keeps that name out of the mission file so the next launch does not spawn a second copy. CTLD Pack within 100 m calls `logistics.packBlueOutpost`, which deletes the tent, the mark, and the save entry, then places the same 4 outpost crates on the ground. Those crates are not taken from FARP stock. Packing is refused when another player outpost would sit outside the squares that remain. The rear tent can be packed. A tent that is the only square holding the next one cannot.
+
+Outpost crates are loaded only at a logistics center or a FARP tent. A logistics center has unlimited crates, so the kit can always be taken there (within the 500 m apron). A FARP tent gives them only while its crate count covers the pull (the tent circle is 150 m). Anywhere else, including a ship, the pilot is told the crates come from a logistics center or a FARP tent.
+
 ### The rest
 
-Outposts, factories, red air, paratroopers, lives, map markers, convoys, and the live map each have their own module and start from `CTD.start`. Red ground units in this build spawn from templates again. They are not saved and restored as live groups. That persistence was removed with the MASH rollback.
+Red outposts, factories, red air, paratroopers, lives, map markers, convoys, and the live map each have their own module and start from `CTD.start`. Red ground units in this build spawn from templates again. They are not saved and restored as live groups. That persistence was removed with the MASH rollback.
 
 ## Do not repeat
 

@@ -9,6 +9,7 @@ function fake.new()
     zones = {}, statics = {}, groups = {}, units = {}, players = {}, airbases = {},
     messages = {}, unitMessages = {}, drawings = {}, files = {}, notifications = {}, smokes = {},
     illuminations = {}, destroyedUnits = {}, destroyedWeapons = {}, farpsSpawned = {}, mashesSpawned = {},
+    outpostsSpawned = {},
     jobs = {}, spawnCount = 0, missingTemplates = {},
   }
   local dcs = {}
@@ -175,6 +176,13 @@ function fake.new()
   function dcs.drawCircle(id, side, point, radius, line, fill, text)
     w.drawings[id] = { side = side, point = point, radius = radius, line = line, fill = fill, text = text }
   end
+  function dcs.drawRect(id, side, corner, opposite, line, fill, text)
+    local point = { x = (corner.x + opposite.x) / 2, y = (corner.y + opposite.y) / 2 }
+    w.drawings[id] = {
+      side = side, kind = "rect", corner = corner, opposite = opposite, point = point,
+      edge = math.abs(opposite.x - corner.x) / 2, line = line, fill = fill, text = text,
+    }
+  end
   function dcs.drawLabel(id, side, point, text, fontSize, markId, color)
     local prev = w.drawings[id]
     local kept = markId or (prev and prev.markId)
@@ -189,6 +197,12 @@ function fake.new()
   function dcs.messageToUnit(unit, text) table.insert(w.unitMessages, { unit = unit, text = text }) end
   function dcs.spawnFarp(farp) table.insert(w.farpsSpawned, farp.name) end
   function dcs.spawnMash(name) table.insert(w.mashesSpawned, name) end
+  function dcs.spawnOutpost(name, point)
+    table.insert(w.outpostsSpawned, name)
+    w.statics[name] = {
+      alive = true, typeName = "Tent04", display = "M92_Tent04", point = util.toVec2(point), side = "blue",
+    }
+  end
 
   -- Test helpers -----------------------------------------------------------------
 
