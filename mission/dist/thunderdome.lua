@@ -505,7 +505,8 @@ CTD.config = {
   kits = {
     farp = { name = "FARP Crate", template = "CTD_TPL_BLUE_FARP_KIT" },
     mash = { name = "MASH Crate", template = "CTD_TPL_BLUE_MASH_KIT" },
-    outpost = { name = "OUTPOST", template = "CTD_TPL_BLUE_OUTPOST_KIT", crates = 4, mass = 800 },
+    -- Testing build: one crate spawns and one crate builds the outpost. The real kit is 4.
+    outpost = { name = "OUTPOST", template = "CTD_TPL_BLUE_OUTPOST_KIT", crates = 1, mass = 800 },
     uhRepair = { name = "UH Repair kit", template = "CTD_TPL_BLUE_UHREPAIR_KIT", crates = 1, mass = 300, lifetime = 1800 },
     -- One physical general-supply crate. Returned at a FARP tent it adds `worth` to that FARP's count.
     -- The logistics menu offers batches of 1, 5, and 10 of these crates. Logistics Centers only.
@@ -5364,6 +5365,7 @@ function ctld.create()
   if c.kits.generalSupply then ctld.ensureKitTemplate(c.kits.generalSupply.template) end
   addCrates(c.kits.farp.name, c.kits.farp.template, CTLD_CARGO.Enum.FOB, CTD.logistics.farpCrateCount(), c.farp.farpCrateMass, "FARP AND MASH")
   addCrates(c.kits.mash.name, c.kits.mash.template, CTLD_CARGO.Enum.FOB, c.mash.crates, c.mash.crateMass, "FARP AND MASH")
+  -- Testing: config.kits.outpost.crates is 1, so Get crates spawns one box and Build accepts one box.
   addCrates(c.kits.outpost.name, c.kits.outpost.template, CTLD_CARGO.Enum.FOB, c.kits.outpost.crates, c.kits.outpost.mass, "SUPPORT AND SUPPLIES")
   addCrates(c.kits.uhRepair.name, c.kits.uhRepair.template, CTLD_CARGO.Enum.FOB, c.kits.uhRepair.crates, c.kits.uhRepair.mass, "FARP AND MASH")
   local supply = c.kits.generalSupply
@@ -5902,7 +5904,7 @@ function ctld.outpostCargo(inst)
   end
 end
 
--- Pack turns the outpost tent back into the four outpost crates. Same cargo path as a MASH.
+-- Pack turns the outpost tent back into its build crates. Same cargo path as a MASH.
 function ctld.packOutpostNearby(inst, group, unit, announceMiss)
   local point = ctld.pilotPoint(group, unit)
   if not point then
@@ -5927,7 +5929,7 @@ function ctld.packOutpostNearby(inst, group, unit, announceMiss)
     ctld.reply(group, "Outpost crates are not on the CTLD list, so the tent was left up.")
     return false, true
   end
-  local count = CTD.config.kits.outpost.crates or 4
+  local count = CTD.config.kits.outpost.crates or 1
   local placed = inst:_GetCrates(group, unit, cargo, count, false, true, true)
   if placed ~= true then
     ctld.reply(group, name .. " is still up. The crates were not placed.")
@@ -5938,7 +5940,8 @@ function ctld.packOutpostNearby(inst, group, unit, announceMiss)
     ctld.reply(group, packWhy or name .. " is still up.")
     return false, true
   end
-  ctld.reply(group, string.format("%s packed. %d outpost crates are on the ground. Load them with CTLD, or with the Chinook rearm and refuel cargo menu.", name, count))
+  local noun = count == 1 and "crate is" or "crates are"
+  ctld.reply(group, string.format("%s packed. %d outpost %s on the ground. Load them with CTLD, or with the Chinook rearm and refuel cargo menu.", name, count, noun))
   return true, true
 end
 

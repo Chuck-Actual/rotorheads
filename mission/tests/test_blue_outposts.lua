@@ -93,7 +93,7 @@ T.test("a point that would join two full areas is refused", function()
   T.eq(why, reasons().limit)
 end)
 
-T.test("the rear tent packs into 4 crates and the tent holding the line does not", function()
+T.test("the rear tent packs into 1 crate and the tent holding the line does not", function()
   local w = hub()
   dofile("src/ctd/ctld.lua")
   local edge = edgeMile()
@@ -110,7 +110,7 @@ T.test("the rear tent packs into 4 crates and the tent holding the line does not
   CTD.state.farps["CTD_FARP_ALPHA"] = { name = "CTD_FARP_ALPHA", x = 40000, y = 0, crates = 2 }
   local calls = {}
   local replies = {}
-  local cargo = { Name = "OUTPOST", GetName = function() return "OUTPOST" end, GetCratesNeeded = function() return 4 end }
+  local cargo = { Name = "OUTPOST", GetName = function() return "OUTPOST" end, GetCratesNeeded = function() return 1 end }
   local inst = {
     Cargo_Crates = { cargo },
     _GetCrates = function(_, _, _, got, number, drop, pack, quiet)
@@ -133,11 +133,11 @@ T.test("the rear tent packs into 4 crates and the tent holding the line does not
   packed, found = CTD.ctld.packOutpostNearby(inst, {}, unit, true)
   T.eq(packed, true)
   T.eq(found, true)
-  T.eq(calls[1].number, 4)
+  T.eq(calls[1].number, 1)
   T.eq(calls[1].pack, true)
   T.eq(calls[1].drop, false)
   T.eq(calls[1].cargo, cargo)
-  T.ok(replies[#replies]:find("4 outpost crates"))
+  T.ok(replies[#replies]:find("1 outpost crate"))
   T.eq(CTD.state.blueOutposts[rear], nil)
   T.eq(w.statics[rear].alive, false)
   T.eq(w.drawings["blueoutpost-" .. rear], nil)
@@ -173,31 +173,32 @@ T.test("outpost crates come from a logistics center or a FARP tent that has the 
   hub()
   dofile("src/ctd/ctld.lua")
   local farp = CTD.logistics.register("CTD_FARP_ALPHA", { x = 20000, y = 0 })
-  farp.crates = 4
+  farp.crates = 1
   local lc = CTD.state.farps["LC Bassel"]
   local replies = {}
   local inst = { _SendMessage = function(_, text) replies[#replies + 1] = text end }
   CTD.ctld.instance = inst
   CTD.ctld.installHooks(inst)
-  local cargo = { GetName = function() return "OUTPOST" end, GetCratesNeeded = function() return 4 end }
+  local cargo = { GetName = function() return "OUTPOST" end, GetCratesNeeded = function() return 1 end }
   local function at(x)
     return { GetVec2 = function() return { x = x, y = 0 } end }
   end
-  T.eq(inst:CanGetCrates({}, at(0), cargo, 4), true)
+  T.eq(CTD.config.kits.outpost.crates, 1)
+  T.eq(inst:CanGetCrates({}, at(0), cargo, 1), true)
   T.eq(lc.crates, -1, "a logistics center does not spend crates")
-  T.eq(inst:CanGetCrates({}, at(400), cargo, 4), true, "the logistics apron is 500 m")
-  T.eq(inst:CanGetCrates({}, at(20000), cargo, 4), true)
+  T.eq(inst:CanGetCrates({}, at(400), cargo, 1), true, "the logistics apron is 500 m")
+  T.eq(inst:CanGetCrates({}, at(20000), cargo, 1), true)
   T.eq(farp.crates, 0)
-  farp.crates = 3
-  T.eq(inst:CanGetCrates({}, at(20000), cargo, 4), false)
-  T.eq(farp.crates, 3)
-  T.ok(replies[#replies]:find("3 crates left", 1, true))
-  T.eq(inst:CanGetCrates({}, at(20180), cargo, 4), false, "past the 150 m tent circle")
+  farp.crates = 0
+  T.eq(inst:CanGetCrates({}, at(20000), cargo, 1), false)
+  T.eq(farp.crates, 0)
+  T.ok(replies[#replies]:find("0 crates left", 1, true))
+  T.eq(inst:CanGetCrates({}, at(20180), cargo, 1), false, "past the 150 m tent circle")
   T.eq(replies[#replies], reasons().crates)
   local stock = farp.crates
-  T.eq(inst:CanGetCrates({}, at(90000), cargo, 4, false, true), true, "placing packed crates does not draw stock")
+  T.eq(inst:CanGetCrates({}, at(90000), cargo, 1, false, true), true, "placing packed crates does not draw stock")
   T.eq(farp.crates, stock)
-  T.eq(inst:CanGetCrates({}, at(90000), cargo, 4), false)
+  T.eq(inst:CanGetCrates({}, at(90000), cargo, 1), false)
   T.eq(replies[#replies], reasons().crates)
 end)
 
